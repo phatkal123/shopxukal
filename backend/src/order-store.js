@@ -10,7 +10,7 @@ export function paymentStateFor(db, userId) {
 export function createOrderStore(db, legacyPath) {
   const select = db.prepare('SELECT * FROM orders');
   const find = db.prepare('SELECT * FROM orders WHERE id = ?');
-  const role = (userId) => db.prepare('SELECT role FROM users WHERE id = ?').get(userId)?.role;
+  const role = (userId) => db.prepare('SELECT role FROM users WHERE id = ?').get(userId ?? null)?.role;
   const walletFor = (userId) => db.prepare('SELECT * FROM wallets WHERE user_id = ?').get(userId);
   const allocatedBalance = () => db.prepare("SELECT COALESCE(SUM(wallets.balance_vnd), 0) AS total FROM wallets JOIN users ON users.id = wallets.user_id WHERE users.role = 'CTV'").get().total;
   const beginPayment = db.transaction((userId, key, retrying) => {

@@ -1,17 +1,53 @@
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, chmodSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const databasePath = process.env.SHOPXUKAL_DB_PATH || fileURLToPath(new URL('../data/shopxukal.db', import.meta.url));
 
+class Database extends DatabaseSync {
+  prepare(sql) {
+    const statement = super.prepare(sql);
+    return {
+      get(...params) {
+        const row = statement.get(...params);
+        return row === undefined ? undefined : { ...row };
+      },
+      all(...params) {
+        return statement.all(...params).map((row) => ({ ...row }));
+      },
+      run(...params) {
+        return statement.run(...params);
+      },
+    };
+  }
+
+  transaction(callback) {
+    return (...args) => {
+      // Savepoints also support the nested transactions used by legacy order import.
+      this.exec('SAVEPOINT shopxukal_transaction');
+      try {
+        const result = callback(...args);
+        this.exec('RELEASE SAVEPOINT shopxukal_transaction');
+        return result;
+      } catch (error) {
+        if (this.isTransaction) {
+          this.exec('ROLLBACK TO SAVEPOINT shopxukal_transaction');
+          this.exec('RELEASE SAVEPOINT shopxukal_transaction');
+        }
+        throw error;
+      }
+    };
+  }
+}
+
 export function openDatabase(path = databasePath) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const db = new Database(path);
   if (path !== ':memory:') chmodSync(path, 0o600);
-  db.pragma('foreign_keys = ON');
-  db.pragma('journal_mode = WAL');
-  db.pragma('busy_timeout = 5000');
+  db.exec('PRAGMA busy_timeout = 5000');
+  db.exec('PRAGMA foreign_keys = ON');
+  db.exec('PRAGMA journal_mode = WAL');
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
