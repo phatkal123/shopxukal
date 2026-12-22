@@ -1,0 +1,230 @@
+[
+  {
+    "width": 1440,
+    "name": "create",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 908,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "name": "guide",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 908,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "name": "history",
+    "title": "Lịch sử giao dịch",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 908,
+    "tables": [
+      {
+        "width": 1254,
+        "scroll": 1254
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "name": "accounts",
+    "title": "Quản lý tài khoản",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 908,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "name": "account-form",
+    "title": "Quản lý tài khoản",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 908,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "name": "create",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 850,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "name": "guide",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 850,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "name": "history",
+    "title": "Lịch sử giao dịch",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 768,
+    "tables": [
+      {
+        "width": 861,
+        "scroll": 861
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "name": "accounts",
+    "title": "Quản lý tài khoản",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 768,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "name": "account-form",
+    "title": "Quản lý tài khoản",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 768,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "name": "create",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "name": "guide",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "name": "history",
+    "title": "Lịch sử giao dịch",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [
+      {
+        "width": 605,
+        "scroll": 605
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "name": "accounts",
+    "title": "Quản lý tài khoản",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "name": "account-form",
+    "title": "Quản lý tài khoản",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "name": "create",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 390,
+    "document": 390,
+    "height": 1334,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "name": "guide",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 390,
+    "document": 390,
+    "height": 1334,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "name": "history",
+    "title": "Lịch sử giao dịch",
+    "viewport": 390,
+    "document": 390,
+    "height": 1194,
+    "tables": [
+      {
+        "width": 330,
+        "scroll": 563
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "name": "accounts",
+    "title": "Quản lý tài khoản",
+    "viewport": 390,
+    "document": 390,
+    "height": 844,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "name": "account-form",
+    "title": "Quản lý tài khoản",
+    "viewport": 390,
+    "document": 390,
+    "height": 844,
+    "tables": [],
+    "errors": []
+  }
+]

@@ -1,0 +1,1329 @@
+[
+  {
+    "width": 1440,
+    "test": "first keyboard stop is skip link",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "skip link moves focus to main",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "name": "create",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 900,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "test": "no horizontal document overflow on order",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "order choices have explicit names and pressed state",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "main choice and navigation targets at least 44 CSS px high",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "sidebar toggle changes width",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "reduced motion disables transitions",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "name": "guide",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 900,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "test": "guide Escape and focus return",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "name": "history",
+    "title": "Lịch sử giao dịch",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 900,
+    "tables": [
+      {
+        "width": 1138,
+        "scroll": 1138
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "name": "accounts",
+    "title": "Quản lý tài khoản",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 900,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "name": "account-form",
+    "title": "Quản lý tài khoản",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 900,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "test": "form initial focus",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "required field validation",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "account added",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "name": "account-populated",
+    "title": "Quản lý tài khoản",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 900,
+    "tables": [
+      {
+        "width": 1138,
+        "scroll": 1138
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "test": "duplicate validation",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "name": "duplicate-error",
+    "title": "Quản lý tài khoản",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 900,
+    "tables": [
+      {
+        "width": 1138,
+        "scroll": 1138
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "test": "cancel focus return",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "account edited",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "all 45 quantities accessible",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "180M calculates",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "chosen amount remains visible after collapse",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "acknowledgement feedback",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "saved account available",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "recipient selection reflected",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "ammo price and blocked submit",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "quantity recalculates",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "blocked order keeps zero wallet and existing history",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "name": "create-login",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 953,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "test": "history search",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "history empty state",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "name": "history-empty",
+    "title": "Lịch sử giao dịch",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 900,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "test": "clear search returns all rows",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "status filter",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "name": "account-edited",
+    "title": "Quản lý tài khoản",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 900,
+    "tables": [
+      {
+        "width": 1138,
+        "scroll": 1138
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "test": "account persisted after refresh",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "delete dialog initial safe focus",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "name": "delete-dialog",
+    "title": "Quản lý tài khoản",
+    "viewport": 1440,
+    "document": 1440,
+    "height": 900,
+    "tables": [
+      {
+        "width": 1138,
+        "scroll": 1138
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "test": "account removed",
+    "pass": true
+  },
+  {
+    "width": 1440,
+    "test": "delete focus returns to add",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "first keyboard stop is skip link",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "skip link moves focus to main",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "name": "create",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 778,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "test": "no horizontal document overflow on order",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "order choices have explicit names and pressed state",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "main choice and navigation targets at least 44 CSS px high",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "sidebar toggle changes width",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "reduced motion disables transitions",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "name": "guide",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 778,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "test": "guide Escape and focus return",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "name": "history",
+    "title": "Lịch sử giao dịch",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 768,
+    "tables": [
+      {
+        "width": 878,
+        "scroll": 878
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "name": "accounts",
+    "title": "Quản lý tài khoản",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 768,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "name": "account-form",
+    "title": "Quản lý tài khoản",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 768,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "test": "form initial focus",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "required field validation",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "account added",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "name": "account-populated",
+    "title": "Quản lý tài khoản",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 768,
+    "tables": [
+      {
+        "width": 878,
+        "scroll": 878
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "test": "duplicate validation",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "name": "duplicate-error",
+    "title": "Quản lý tài khoản",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 768,
+    "tables": [
+      {
+        "width": 878,
+        "scroll": 878
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "test": "cancel focus return",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "account edited",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "all 45 quantities accessible",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "180M calculates",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "chosen amount remains visible after collapse",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "acknowledgement feedback",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "saved account available",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "recipient selection reflected",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "ammo price and blocked submit",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "quantity recalculates",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "blocked order keeps zero wallet and existing history",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "name": "create-login",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 869,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "test": "history search",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "history empty state",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "name": "history-empty",
+    "title": "Lịch sử giao dịch",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 776,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "test": "clear search returns all rows",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "status filter",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "name": "account-edited",
+    "title": "Quản lý tài khoản",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 768,
+    "tables": [
+      {
+        "width": 878,
+        "scroll": 878
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "test": "account persisted after refresh",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "delete dialog initial safe focus",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "name": "delete-dialog",
+    "title": "Quản lý tài khoản",
+    "viewport": 1024,
+    "document": 1024,
+    "height": 768,
+    "tables": [
+      {
+        "width": 878,
+        "scroll": 878
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 1024,
+    "test": "account removed",
+    "pass": true
+  },
+  {
+    "width": 1024,
+    "test": "delete focus returns to add",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "first keyboard stop is skip link",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "skip link moves focus to main",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "name": "create",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 768,
+    "document": 768,
+    "height": 1385,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "test": "no horizontal document overflow on order",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "order choices have explicit names and pressed state",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "main choice and navigation targets at least 44 CSS px high",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "reduced motion disables transitions",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "name": "guide",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 768,
+    "document": 768,
+    "height": 1385,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "test": "guide Escape and focus return",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "name": "history",
+    "title": "Lịch sử giao dịch",
+    "viewport": 768,
+    "document": 768,
+    "height": 1073,
+    "tables": [
+      {
+        "width": 622,
+        "scroll": 622
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "name": "accounts",
+    "title": "Quản lý tài khoản",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "name": "account-form",
+    "title": "Quản lý tài khoản",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "test": "form initial focus",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "required field validation",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "account added",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "name": "account-populated",
+    "title": "Quản lý tài khoản",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [
+      {
+        "width": 622,
+        "scroll": 622
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "test": "duplicate validation",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "name": "duplicate-error",
+    "title": "Quản lý tài khoản",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [
+      {
+        "width": 622,
+        "scroll": 622
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "test": "cancel focus return",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "account edited",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "all 45 quantities accessible",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "180M calculates",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "chosen amount remains visible after collapse",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "acknowledgement feedback",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "saved account available",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "recipient selection reflected",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "ammo price and blocked submit",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "quantity recalculates",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "blocked order keeps zero wallet and existing history",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "name": "create-login",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 768,
+    "document": 768,
+    "height": 1531,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "test": "history search",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "history empty state",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "name": "history-empty",
+    "title": "Lịch sử giao dịch",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "test": "clear search returns all rows",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "status filter",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "name": "account-edited",
+    "title": "Quản lý tài khoản",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [
+      {
+        "width": 622,
+        "scroll": 622
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "test": "account persisted after refresh",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "delete dialog initial safe focus",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "name": "delete-dialog",
+    "title": "Quản lý tài khoản",
+    "viewport": 768,
+    "document": 768,
+    "height": 1024,
+    "tables": [
+      {
+        "width": 622,
+        "scroll": 622
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 768,
+    "test": "account removed",
+    "pass": true
+  },
+  {
+    "width": 768,
+    "test": "delete focus returns to add",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "first keyboard stop is skip link",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "skip link moves focus to main",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "name": "create",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 390,
+    "document": 390,
+    "height": 1674,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "test": "no horizontal document overflow on order",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "order choices have explicit names and pressed state",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "main choice and navigation targets at least 44 CSS px high",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "reduced motion disables transitions",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "name": "guide",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 390,
+    "document": 390,
+    "height": 1674,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "test": "guide Escape and focus return",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "name": "history",
+    "title": "Lịch sử giao dịch",
+    "viewport": 390,
+    "document": 390,
+    "height": 1311,
+    "tables": [
+      {
+        "width": 356,
+        "scroll": 356
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "name": "accounts",
+    "title": "Quản lý tài khoản",
+    "viewport": 390,
+    "document": 390,
+    "height": 844,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "name": "account-form",
+    "title": "Quản lý tài khoản",
+    "viewport": 390,
+    "document": 390,
+    "height": 844,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "test": "form initial focus",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "required field validation",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "account added",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "name": "account-populated",
+    "title": "Quản lý tài khoản",
+    "viewport": 390,
+    "document": 390,
+    "height": 844,
+    "tables": [
+      {
+        "width": 356,
+        "scroll": 356
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "test": "duplicate validation",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "name": "duplicate-error",
+    "title": "Quản lý tài khoản",
+    "viewport": 390,
+    "document": 390,
+    "height": 844,
+    "tables": [
+      {
+        "width": 356,
+        "scroll": 356
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "test": "cancel focus return",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "account edited",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "all 45 quantities accessible",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "180M calculates",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "chosen amount remains visible after collapse",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "acknowledgement feedback",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "saved account available",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "recipient selection reflected",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "ammo price and blocked submit",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "quantity recalculates",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "blocked order keeps zero wallet and existing history",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "name": "create-login",
+    "title": "Tạo đơn Ship Xu",
+    "viewport": 390,
+    "document": 390,
+    "height": 1844,
+    "tables": [],
+    "disabled": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "test": "history search",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "history empty state",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "name": "history-empty",
+    "title": "Lịch sử giao dịch",
+    "viewport": 390,
+    "document": 390,
+    "height": 1023,
+    "tables": [],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "test": "clear search returns all rows",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "status filter",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "name": "account-edited",
+    "title": "Quản lý tài khoản",
+    "viewport": 390,
+    "document": 390,
+    "height": 844,
+    "tables": [
+      {
+        "width": 356,
+        "scroll": 356
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "test": "account persisted after refresh",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "delete dialog initial safe focus",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "name": "delete-dialog",
+    "title": "Quản lý tài khoản",
+    "viewport": 390,
+    "document": 390,
+    "height": 844,
+    "tables": [
+      {
+        "width": 356,
+        "scroll": 356
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 390,
+    "test": "account removed",
+    "pass": true
+  },
+  {
+    "width": 390,
+    "test": "delete focus returns to add",
+    "pass": true
+  },
+  {
+    "width": 320,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 320,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 320,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  },
+  {
+    "width": 640,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 640,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 640,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  },
+  {
+    "width": 641,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 641,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 641,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  },
+  {
+    "width": 880,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 880,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 880,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  },
+  {
+    "width": 960,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 960,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 960,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  },
+  {
+    "width": 961,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 961,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 961,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  },
+  {
+    "width": 1080,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 1080,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 1080,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  },
+  {
+    "width": 1081,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 1081,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 1081,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  },
+  {
+    "width": 1250,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 1250,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 1250,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  },
+  {
+    "width": 1251,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 1251,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 1251,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  },
+  {
+    "width": 1920,
+    "test": "edge layout Tạo đơn",
+    "pass": true
+  },
+  {
+    "width": 1920,
+    "test": "edge layout Lịch sử giao dịch",
+    "pass": true
+  },
+  {
+    "width": 1920,
+    "test": "edge layout Quản lý tài khoản",
+    "pass": true
+  }
+]
