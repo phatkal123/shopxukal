@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
-import smallXuArtwork from '../assets/images/画板 5.a10fe4ca.png';
-import mediumXuArtwork from '../assets/images/画板 2.ad7a6653.png';
-import largeXuArtwork from '../assets/images/画板 6.bbdd2043.png';
+import smallXuArtwork from '../assets/images/xu-small.png';
+import mediumXuArtwork from '../assets/images/xu-medium.png';
+import largeXuArtwork from '../assets/images/xu-large.png';
 import Modal from '../components/Modal.jsx';
 import { formatMoney, orderTypes } from '../lib/shop.js';
 import { getCatalog } from '../service/catalog.js';

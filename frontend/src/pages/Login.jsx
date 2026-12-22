@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Icon from '../components/Icon.jsx';
-import currencyArtwork from '../assets/images/画板 6.bbdd2043.png';
+import currencyArtwork from '../assets/images/xu-large.png';
 import { login } from '../service/auth.js';
 
 export default function Login({ onLogin, sessionError }) {
