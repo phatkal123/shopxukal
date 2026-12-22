@@ -52,6 +52,7 @@ function readToken(req) {
 }
 
 export function createAuth(db) {
+  const production = process.env.NODE_ENV === 'production';
   const attempts = new Map();
   const findUser = db.prepare('SELECT * FROM users WHERE username = ?');
   const findSession = db.prepare(`
@@ -110,14 +111,14 @@ export function createAuth(db) {
         .run(randomUUID(), user.id, tokenHash(token), now + sessionLifetime);
     })();
     attempts.delete(key);
-    res.cookie(sessionCookie, token, { httpOnly: true, sameSite: 'strict', secure: req.secure, maxAge: sessionLifetime, path: '/' });
+    res.cookie(sessionCookie, token, { httpOnly: true, sameSite: 'strict', secure: production || req.secure, maxAge: sessionLifetime, path: '/' });
     return res.set('Cache-Control', 'no-store').json({ user: publicUser(user) });
   }
 
   function logout(req, res) {
     const token = readToken(req);
     if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash(token));
-    res.clearCookie(sessionCookie, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/' });
+    res.clearCookie(sessionCookie, { httpOnly: true, sameSite: 'strict', secure: production || req.secure, path: '/' });
     res.set('Cache-Control', 'no-store').json({ success: true });
   }
 

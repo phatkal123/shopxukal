@@ -58,3 +58,20 @@ test('login creates a hashed, expiring session and logout revokes access', async
   auth.requireAuth(request, res, () => assert.fail('Revoked session was accepted'));
   assert.equal(res.statusCode, 401);
 });
+
+test('production session cookies are secure behind a TLS-terminating proxy', async (t) => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  t.after(() => {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  });
+  await createAdmin(db, 'test-admin', 'test-password-for-admin');
+  const auth = createAuth(db);
+  const res = response();
+  await auth.login({ ip: '127.0.0.1', headers: {}, secure: false,
+    body: { username: 'test-admin', password: 'test-password-for-admin' } }, res);
+  assert.equal(res.session.options.secure, true);
+});
