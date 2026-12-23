@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import OrderProgress from '../components/OrderProgress.jsx';
+import RoomCode from '../components/RoomCode.jsx';
 import { formatMoney } from '../lib/shop.js';
 import { getOrderHistory } from '../service/order.js';
 import TransactionHistory from './TransactionHistory.jsx';
@@ -179,7 +180,7 @@ export default function AdminTransactionHistory({ transactions, revision, onCrea
                   <td className="transaction-key" role="cell">
                     <strong className="accent">#{order.order_code}</strong>
                     <small>{new Date(order.created_at.replace(' ', 'T')).toLocaleString('vi-VN')}</small>
-                    {order.room_id != null && order.room_id !== '' && <small>Phòng: {order.room_id}</small>}
+                    {order.room_id != null && order.room_id !== '' && <RoomCode key={order.room_id} code={order.room_id} />}
                   </td>
                   <td data-label="Máy chủ" role="cell">{order.server_name}</td>
                   <td data-label="Thanh toán" role="cell"><span className={order.payment_state === 'paid' ? 'payment-paid' : undefined}>{order.payment_state === 'paid' && <Icon name="check" size={15} />}{paymentStates[order.payment_state] ?? order.payment_state}</span></td>

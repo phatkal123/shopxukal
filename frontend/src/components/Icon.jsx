@@ -49,6 +49,7 @@ const paths = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
   minus: <path d="M5 12h14" />,
   tag: <><path d="M3 4h8l10 10-7 7L4 11Z" /><circle cx="8" cy="8" r="1" /></>,
   edit: (

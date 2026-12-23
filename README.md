@@ -7,6 +7,7 @@ Dự án JavaScript gồm React (Vite) và Node.js (Express).
 Yêu cầu Node.js 22.16+ (dòng 22 LTS) hoặc 24+ và npm. Backend sử dụng SQLite tích hợp trong Node.js (`node:sqlite`).
 
 ```bash
+nvm use
 npm install
 npm run dev
 ```

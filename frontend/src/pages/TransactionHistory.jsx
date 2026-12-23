@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import OrderProgress from '../components/OrderProgress.jsx';
+import RoomCode from '../components/RoomCode.jsx';
 import { formatMoney } from '../lib/shop.js';
 
 function statusTone(status) {
@@ -130,7 +131,7 @@ export default function TransactionHistory({ transactions, onCreate, onRetry, re
                     <td className="transaction-key" role="cell">
                       <strong className="accent">#{item.id}</strong>
                       <small>{new Date(item.date.replace(' ', 'T')).toLocaleString('vi-VN')}</small>
-                      {item.roomId && <small>Phòng: {item.roomId}</small>}
+                      {item.roomId != null && item.roomId !== '' && <RoomCode key={item.roomId} code={item.roomId} />}
                     </td>
                     <td data-label="Hình thức" role="cell">{item.type}</td>
                     <td data-label="Máy chủ" role="cell">{item.server}</td>
