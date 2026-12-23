@@ -1,13 +1,15 @@
 import Icon from './Icon.jsx';
 
-export default function OrderProgress({ delivered, quantity, unit, status, tone, orderStatus, vnmodMatch, orderCode }) {
+export default function OrderProgress({ delivered, quantity, unit, status, tone, orderStatus, vnmodMatch, orderCode, serverId, serverName }) {
   const percent = quantity > 0 ? Math.max(0, Math.min(100, delivered / quantity * 100)) : 0;
   const percentLabel = (Math.floor(percent * 10) / 10).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
   const amountLabel = `${delivered.toLocaleString('vi-VN')} / ${quantity.toLocaleString('vi-VN')} ${unit}`;
   const matchCode = typeof vnmodMatch === 'string' ? vnmodMatch.trim()
     : Number.isSafeInteger(vnmodMatch) && vnmodMatch > 0 ? String(vnmodMatch) : '';
+  const isAwm = Number(serverId) === 5 || serverName?.trim().toLocaleLowerCase('vi') === 'ship đạn awm';
+  const matchHost = isAwm ? 'vnmod.vip' : 'vnmod.autos';
   const matchUrl = orderStatus === 'processing' && matchCode && matchCode !== '.' && matchCode !== '..' && orderCode
-    ? `https://vnmod.autos/match/${encodeURIComponent(matchCode)}?${new URLSearchParams({ order_id: orderCode })}` : null;
+    ? `https://${matchHost}/match/${encodeURIComponent(matchCode)}?${new URLSearchParams({ order_id: orderCode })}` : null;
 
   return (
     <div className={`order-progress progress-${tone}`}>

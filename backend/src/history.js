@@ -48,6 +48,7 @@ function displayHistory(row) {
     date: snapshot.created_at,
     type: display.type,
     server: snapshot.server_name,
+    serverId: snapshot.server_id ?? JSON.parse(row.payment_json).server_id,
     quantity: snapshot.amount_millions,
     delivered: snapshot.delivered_millions,
     unit: snapshot.unit_label || display.unit,

@@ -361,7 +361,7 @@ test('CTV history matches exact ShipXu codes and credits delayed cumulative refu
   const first = { id: 1, order_code: 'DH_FIRST', server_id: 1, server_name: 'Server 1',
     amount_millions: 4, delivered_millions: 2, total_vnd: 14740, status: 'processing', payment_state: 'paid',
     refunded_vnd: 0, refund_pending: false, created_at: '2026-12-01 14:30:00', unit_label: 'M Xu', vnmod_match: '01234567890123456789' };
-  const second = { ...first, id: 2, order_code: 'DH_SECOND', delivered_millions: 0, vnmod_match: null };
+  const second = { ...first, id: 2, order_code: 'DH_SECOND', server_id: undefined, delivered_millions: 0, vnmod_match: null };
   let time = 1000000;
   let calls = 0;
   const options = {
@@ -388,7 +388,9 @@ test('CTV history matches exact ShipXu codes and credits delayed cumulative refu
   assert.equal(own[0].total, 16000);
   assert.equal(own[0].delivered, 2);
   assert.equal(own[0].status, 'Đang xử lý');
+  assert.equal(own[0].serverId, 1);
   assert.equal(own[0].vnmodMatch, first.vnmod_match);
+  assert.equal(history.historyFor(other.id).transactions[0].serverId, 1);
   assert.equal(history.historyFor(other.id).transactions[0].vnmodMatch, null);
   assert.equal(history.historyFor(other.id).transactions[0].total, 16800);
   assert.equal(history.historyFor('admin').transactions.length, 0);

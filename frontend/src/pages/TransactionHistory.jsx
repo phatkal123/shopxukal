@@ -144,7 +144,7 @@ export default function TransactionHistory({ transactions, onCreate, onRetry, re
                       {item.refundPending && <small>Chờ hoàn tiền</small>}
                     </td>}
                     <td className={showDelivery ? 'transaction-progress' : 'transaction-status'} role="cell">
-                      {showDelivery ? <OrderProgress delivered={item.delivered} quantity={item.quantity} unit={item.unit} status={item.status} tone={statusTone(item.status)} orderStatus={item.orderStatus} vnmodMatch={item.vnmodMatch} orderCode={item.id} />
+                      {showDelivery ? <OrderProgress delivered={item.delivered} quantity={item.quantity} unit={item.unit} status={item.status} tone={statusTone(item.status)} orderStatus={item.orderStatus} vnmodMatch={item.vnmodMatch} orderCode={item.id} serverId={item.serverId} serverName={item.server} />
                         : <span className={`pill ${statusTone(item.status)}`}>{item.status}</span>}
                       {item.retryable && (
                         <button className="text-button" onClick={() => onRetry(item.idempotencyKey)} disabled={retrying}>

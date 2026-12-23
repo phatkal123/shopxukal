@@ -198,6 +198,8 @@ export default function AdminTransactionHistory({ transactions, revision, onCrea
                       orderStatus={order.status}
                       vnmodMatch={order.vnmod_match}
                       orderCode={order.order_code}
+                      serverId={order.server_id}
+                      serverName={order.server_name}
                     />
                   </td>
                 </tr>
