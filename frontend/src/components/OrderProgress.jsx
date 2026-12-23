@@ -7,7 +7,8 @@ export default function OrderProgress({ delivered, quantity, unit, status, tone,
   const matchCode = typeof vnmodMatch === 'string' ? vnmodMatch.trim()
     : Number.isSafeInteger(vnmodMatch) && vnmodMatch > 0 ? String(vnmodMatch) : '';
   const isAwm = Number(serverId) === 5 || serverName?.trim().toLocaleLowerCase('vi') === 'ship đạn awm';
-  const matchHost = isAwm ? 'vnmod.vip' : 'vnmod.autos';
+  const isServer2 = Number(serverId) === 2 || /^server 2\b/i.test(serverName?.trim() ?? '');
+  const matchHost = isAwm ? 'vnmod.vip' : isServer2 ? 'vnmod.space' : 'vnmod.autos';
   const matchUrl = orderStatus === 'processing' && matchCode && matchCode !== '.' && matchCode !== '..' && orderCode
     ? `https://${matchHost}/match/${encodeURIComponent(matchCode)}?${new URLSearchParams({ order_id: orderCode })}` : null;
 
