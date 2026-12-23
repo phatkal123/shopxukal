@@ -13,6 +13,13 @@ export function createOrderStore(db, legacyPath) {
   const role = (userId) => db.prepare('SELECT role FROM users WHERE id = ?').get(userId ?? null)?.role;
   const walletFor = (userId) => db.prepare('SELECT * FROM wallets WHERE user_id = ?').get(userId);
   const allocatedBalance = () => db.prepare("SELECT COALESCE(SUM(wallets.balance_vnd), 0) AS total FROM wallets JOIN users ON users.id = wallets.user_id WHERE users.role = 'CTV'").get().total;
+  const queuedOrders = () => db.prepare(`SELECT o.cost_vnd, o.sale_vnd, u.role,
+    COALESCE(json_extract(h.snapshot_json, '$.payment_state'), json_extract(o.upstream_json, '$.payment_state')) AS parent_state
+    FROM orders o JOIN users u ON u.id = o.user_id
+    LEFT JOIN shipxu_order_history h ON h.order_id = o.id
+    WHERE o.payment_state = 'paid' AND json_extract(o.upstream_json, '$.payment_state') IN ('held', 'released')
+      AND (parent_state = 'held' OR (u.role = 'CTV' AND parent_state = 'released'
+        AND COALESCE((SELECT SUM(amount_vnd) FROM wallet_transactions WHERE order_id = o.id AND type = 'REFUND'), 0) < o.sale_vnd))`).all();
   const beginPayment = db.transaction((userId, key, retrying) => {
     const user = db.prepare('SELECT role, status, deleted_at FROM users WHERE id = ?').get(userId);
     if (!user || user.status !== 'ACTIVE' || user.deleted_at) return 'disabled';
@@ -56,6 +63,22 @@ export function createOrderStore(db, legacyPath) {
       date: record.date,
     });
     if (!saved.changes) throw new Error('Không thể ghi nhận thay đổi cho giao dịch đã kết thúc.');
+    if (record.state === 'paid' && ['held', 'released'].includes(record.upstream?.payment_state)) {
+      const snapshot = {
+        ...record.upstream,
+        server_id: record.payment.server_id,
+        server_name: record.display.server,
+        amount_millions: record.payment.amount_millions,
+        delivered_millions: 0,
+        total_vnd: record.cost,
+        created_at: record.date,
+        refunded_vnd: 0,
+        refund_pending: record.upstream.payment_state === 'released',
+      };
+      db.prepare(`INSERT INTO shipxu_order_history (order_id, snapshot_json, checked_at) VALUES (?, ?, ?)
+        ON CONFLICT(order_id) DO UPDATE SET snapshot_json = excluded.snapshot_json, checked_at = excluded.checked_at`)
+        .run(record.key, JSON.stringify(snapshot), record.upstream.payment_state === 'released' ? 0 : Date.now());
+    }
     if (role(record.userId) !== 'CTV') return;
     const wallet = walletFor(record.userId);
     const amount = record.payment.total_vnd;
@@ -113,5 +136,5 @@ export function createOrderStore(db, legacyPath) {
     };
   }
 
-  return { load, save, role, walletFor, allocatedBalance, beginPayment, endPayment };
+  return { load, save, role, walletFor, allocatedBalance, queuedOrders, beginPayment, endPayment };
 }

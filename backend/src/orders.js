@@ -52,6 +52,8 @@ function isHeld(record) {
 
 function displayOrder(record, userId) {
   const paid = record.state === 'paid';
+  const queued = paid && record.upstream?.payment_state === 'held';
+  const released = paid && record.upstream?.payment_state === 'released';
   return {
     id: record.upstream?.order_code ?? record.key,
     idempotencyKey: record.key,
@@ -62,10 +64,11 @@ function displayOrder(record, userId) {
     unit: record.display.unit,
     total: record.payment.total_vnd,
     status: paid
-      ? (['completed', 'success'].includes(record.upstream.status) ? 'Hoàn tất' : 'Đang xử lý')
+      ? (queued ? 'Hàng chờ' : released ? 'Chờ hoàn tiền' : ['completed', 'success'].includes(record.upstream.status) ? 'Hoàn tất' : 'Đang xử lý')
       : record.state === 'failed' ? 'Thất bại' : 'Chờ đối soát',
-    paymentState: paid ? 'paid' : record.state,
+    paymentState: paid ? record.upstream.payment_state ?? 'paid' : record.state,
     orderStatus: record.upstream?.status,
+    queuePosition: record.upstream?.queue_position,
     roomId: record.upstream?.room_id,
     retryable: isHeld(record) && (!userId || record.userId === userId),
   };
@@ -89,6 +92,10 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
   async function refreshProfile(apiKey = getApiKey()) {
     try {
       profile = await getShipXuProfile(apiKey, fetchImpl);
+      if (orderStore.queuedOrders().length) {
+        const { wallet } = await fetchShipXu('action=history&limit=5', apiKey, fetchImpl);
+        profile = { ...profile, balance: wallet.balance, availableBalance: wallet.available_balance, heldBalance: wallet.held_balance };
+      }
       profileError = '';
       profileErrorStatus = null;
     } catch (error) {
@@ -112,13 +119,23 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
       };
     }
     const heldRecords = records.filter(isHeld);
-    const heldBalance = heldRecords.reduce((sum, record) => sum + (record.cost ?? record.payment.total_vnd), 0);
-    const adminHeldBalance = heldRecords.filter((record) => orderStore.role(record.userId) !== 'CTV')
+    const unresolvedBalance = heldRecords.reduce((sum, record) => sum + (record.cost ?? record.payment.total_vnd), 0);
+    const adminUnresolvedBalance = heldRecords.filter((record) => orderStore.role(record.userId) !== 'CTV')
       .reduce((sum, record) => sum + (record.cost ?? record.payment.total_vnd), 0);
+    const queued = orderStore.queuedOrders();
+    const parentHeldOrders = queued.filter((order) => order.parent_state === 'held');
+    const adminQueuedBalance = parentHeldOrders.filter((order) => order.role !== 'CTV').reduce((sum, order) => sum + order.cost_vnd, 0);
+    const queuedRefundReserve = queued.filter((order) => order.role === 'CTV').reduce((sum, order) => sum + order.sale_vnd - (order.parent_state === 'held' ? order.cost_vnd : 0), 0);
+    const queuedSaleReserve = queued.filter((order) => order.role === 'CTV').reduce((sum, order) => sum + order.sale_vnd, 0);
+    const heldBalance = unresolvedBalance + (profile?.heldBalance ?? parentHeldOrders.reduce((sum, order) => sum + order.cost_vnd, 0));
+    const adminHeldBalance = adminUnresolvedBalance + adminQueuedBalance;
     const allocatedBalance = orderStore.allocatedBalance();
-    const parentAvailableBalance = profile ? Math.max(0, profile.balance - heldBalance) : null;
+    const remoteAvailable = profile ? profile.availableBalance ?? profile.balance - (heldBalance - unresolvedBalance) : null;
+    const parentAvailableBalance = profile ? Math.max(0, remoteAvailable - unresolvedBalance) : null;
     return {
-      balance: profile ? Math.max(0, Math.min(parentAvailableBalance, profile.balance - allocatedBalance - adminHeldBalance)) : null,
+      balance: profile ? Math.max(0, Math.min(parentAvailableBalance,
+        remoteAvailable - allocatedBalance - adminUnresolvedBalance - queuedRefundReserve,
+        profile.balance - allocatedBalance - adminHeldBalance - queuedSaleReserve)) : null,
       allocatedBalance,
       adminHeldBalance,
       parentAvailableBalance,
@@ -293,8 +310,11 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
         }
       }
       const order = data?.order;
+      const matchingOrder = order?.server_id === record.payment.server_id && order.amount_millions === record.payment.amount_millions && order.total_vnd === record.cost;
+      const queued = matchingOrder && order.status === 'pending' && order.payment_state === 'held';
+      const released = matchingOrder && ['failed', 'refunded', 'cancelled', 'canceled'].includes(order.status) && order.payment_state === 'released';
       if (response.ok && typeof order?.order_code === 'string' && order.order_code &&
-          typeof order.status === 'string' && order.payment_state === 'paid') {
+          typeof order.status === 'string' && (order.payment_state === 'paid' || queued || released)) {
         const paidRecord = {
           ...record,
           state: 'paid',
@@ -305,6 +325,9 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
             room_id: typeof order.room_id === 'string' ? order.room_id : undefined,
             radar_dispatch: data.radar_dispatch,
             replayed: data.replayed === true,
+            queue_position: order.queue_position,
+            can_cancel: order.can_cancel,
+            cancel_ready_in: order.cancel_ready_in,
           },
         };
         commit(paidRecord);

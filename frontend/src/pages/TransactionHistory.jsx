@@ -8,11 +8,11 @@ function statusTone(status) {
   if (status === 'Hoàn tất') return 'success';
   if (status === 'Đang xử lý') return 'processing';
   if (status === 'Đã hoàn một phần') return 'pending';
-  if (['Chờ đối soát', 'Đang chờ', 'Chờ hoàn tiền'].includes(status)) return 'pending';
+  if (['Chờ đối soát', 'Đang chờ', 'Hàng chờ', 'Chờ hoàn tiền'].includes(status)) return 'pending';
   return status === 'Thất bại' ? 'error' : 'neutral';
 }
 
-export default function TransactionHistory({ transactions, onCreate, onRetry, retrying, embedded = false, title = 'Danh sách giao dịch',
+export default function TransactionHistory({ transactions, onCreate, onRetry, onCancel, retrying, embedded = false, title = 'Danh sách giao dịch',
   showDelivery = false, loading = false, loadError = '', pendingTransactions = [], syncPending = 0, syncError = '' }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
@@ -100,6 +100,7 @@ export default function TransactionHistory({ transactions, onCreate, onRetry, re
               <option>Đang xử lý</option>
               {showDelivery && <>
                 <option>Đang chờ</option>
+                <option>Hàng chờ</option>
                 <option>Chờ hoàn tiền</option>
                 <option>Đã hoàn một phần</option>
                 <option>Đã hoàn tiền</option>
@@ -138,14 +139,15 @@ export default function TransactionHistory({ transactions, onCreate, onRetry, re
                     {!showDelivery && <td className="numeric" data-label="Số lượng" role="cell">
                       {item.quantity.toLocaleString('vi-VN')}{item.unit}
                     </td>}
-                    <td className="numeric" data-label="Thanh toán" role="cell">{formatMoney(item.total)}</td>
+                    <td className="numeric" data-label="Thanh toán" role="cell">{formatMoney(item.total)}{item.paymentState === 'held' && <small>Đang giữ tiền</small>}</td>
                     {showDelivery && <td className="numeric" data-label="Hoàn tiền" role="cell">
                       <strong className={item.refunded > 0 ? 'positive' : undefined}>{formatMoney(item.refunded)}</strong>
                       {item.refunded > 0 && <small>Thực trả {formatMoney(item.netTotal)}</small>}
                       {item.refundPending && <small>Chờ hoàn tiền</small>}
                     </td>}
                     <td className={showDelivery ? 'transaction-progress' : 'transaction-status'} role="cell">
-                      {showDelivery ? <OrderProgress delivered={item.delivered} quantity={item.quantity} unit={item.unit} status={item.status} tone={statusTone(item.status)} orderStatus={item.orderStatus} vnmodMatch={item.vnmodMatch} orderCode={item.id} serverId={item.serverId} serverName={item.server} />
+                      {showDelivery ? <OrderProgress delivered={item.delivered} quantity={item.quantity} unit={item.unit} status={item.status} tone={statusTone(item.status)} orderStatus={item.orderStatus} vnmodMatch={item.vnmodMatch} orderCode={item.id} serverId={item.serverId} serverName={item.server}
+                        queued={item.orderStatus === 'pending' && item.paymentState === 'held'} queuePosition={item.queuePosition} canCancel={item.canCancel} cancelReadyAt={item.cancelReadyAt} onCancel={onCancel && (() => onCancel(item.id))} />
                         : <span className={`pill ${statusTone(item.status)}`}>{item.status}</span>}
                       {item.retryable && (
                         <button className="text-button" onClick={() => onRetry(item.idempotencyKey)} disabled={retrying}>

@@ -440,3 +440,111 @@ test('CTV history matches exact ShipXu codes and credits delayed cumulative refu
   assert.equal(restarted.historyFor(other.id).transactions[0].refunded, 16800);
   assert.equal(restarted.historyFor(other.id).transactions[0].netTotal, 0);
 });
+
+test('Queued orders are immediately visible, reserve the sale price, and refund only after ShipXu confirms release', async (t) => {
+  const { db, user, userService } = await fixture(t, 48000, 100000);
+  let time = Date.now();
+  const remote = new Map();
+  let createCalls = 0;
+  const remoteWallet = () => {
+    const held_balance = [...remote.values()].filter((order) => order.payment_state === 'held').length * 14740;
+    return { balance: 100000, held_balance, available_balance: 100000 - held_balance };
+  };
+  const service = createOrderService({
+    orderStore: createOrderStore(db), userService, getApiKey: () => 'mock-only',
+    fetchImpl: async (url) => {
+      if (url.endsWith('/api/profile.php')) return Response.json({ status: 'success', data: [{ username: 'parent', money: '100000' }] });
+      if (url.includes('action=quote')) return Response.json(quote);
+      if (url.includes('action=history')) return Response.json({ orders: [], next_cursor: null, wallet: remoteWallet() });
+      const order = { id: ++createCalls, order_code: `DH_QUEUE_${createCalls}`, server_id: 1, server_name: 'Server 1', amount_millions: 4,
+        total_vnd: 14740, status: 'pending', payment_state: 'held', queue_position: createCalls, can_cancel: true, cancel_ready_in: 5,
+        delivered_millions: 0, refunded_vnd: 0, refund_pending: false, created_at: '2026-12-23 20:35:18' };
+      remote.set(order.order_code, order);
+      return Response.json({ order, radar_dispatch: 'queued' });
+    },
+  });
+  let cancelCalls = 0;
+  const history = createShipXuHistoryService(db, {
+    getApiKey: () => 'mock-only', now: () => time, queueWalletOperation: service.queueWalletOperation,
+    request: async (query) => ({ orders: [structuredClone(remote.get(query.get('code')))], next_cursor: null }),
+    cancelRequest: async (code, apiKey) => {
+      assert.equal(apiKey, 'mock-only');
+      cancelCalls++;
+      Object.assign(remote.get(code), { status: 'failed', payment_state: 'released', can_cancel: false, refund_pending: false });
+      return { success: true };
+    },
+  });
+  const key = randomUUID();
+  const accepted = await service.pay(key, payment, user.id);
+  assert.equal(accepted.body.outcome, 'paid');
+  assert.equal(accepted.body.order.paymentState, 'held');
+  assert.equal(service.wallet(user.id).balance, 32000);
+  const queued = history.historyFor(user.id).transactions[0];
+  assert.equal(queued.status, 'Hàng chờ');
+  assert.equal(queued.queuePosition, 1);
+  assert.equal(queued.canCancel, true);
+  assert.ok(queued.cancelReadyAt > time);
+  assert.equal((await service.refreshWallet('admin')).balance, 52000);
+  assert.equal((await service.retry(key, user.id)).body.outcome, 'paid');
+  assert.equal(createCalls, 1);
+  assert.equal((await service.pay(randomUUID(), payment, user.id)).body.outcome, 'paid');
+  assert.equal(service.wallet(user.id).balance, 16000);
+  await assert.rejects(history.cancel('DH_QUEUE_1', { id: 'another', role: 'CTV' }), { status: 404 });
+  await assert.rejects(history.cancel('DH_QUEUE_1', user), { status: 409 });
+  assert.equal(cancelCalls, 0);
+
+  remote.get('DH_QUEUE_1').cancel_ready_in = 0;
+  assert.deepEqual(await history.cancel('DH_QUEUE_1', user), { confirmed: true });
+  assert.equal(cancelCalls, 1);
+  assert.equal(service.wallet(user.id).balance, 32000);
+  assert.equal(history.historyFor(user.id).transactions.find((order) => order.id === 'DH_QUEUE_1').refunded, 16000);
+  assert.deepEqual(await history.cancel('DH_QUEUE_1', user), { confirmed: true });
+  assert.equal(cancelCalls, 1);
+
+  Object.assign(remote.get('DH_QUEUE_2'), { status: 'failed', payment_state: 'released', can_cancel: false, refund_pending: true });
+  time += 60000;
+  await history.sync();
+  assert.equal(service.wallet(user.id).balance, 32000);
+  assert.equal((await service.refreshWallet('admin')).balance, 52000);
+  remote.get('DH_QUEUE_2').refund_pending = false;
+  time += 60000;
+  await history.sync();
+  assert.equal(service.wallet(user.id).balance, 48000);
+  time += 300000;
+  await history.sync();
+  assert.equal(service.wallet(user.id).balance, 48000);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM wallet_transactions WHERE type = 'REFUND'").get().count, 2);
+});
+
+test('Uncertain create replay that reports a released queue order is reconciled without a duplicate debit', async (t) => {
+  const { db, user, userService } = await fixture(t, 32000, 100000);
+  const released = { id: 42, order_code: 'DH_RELEASED_QUEUE', server_id: 1, server_name: 'Server 1', amount_millions: 4,
+    total_vnd: 14740, status: 'failed', payment_state: 'released', delivered_millions: 0, refunded_vnd: 0,
+    refund_pending: false, created_at: '2026-12-23 20:35:18' };
+  let createCalls = 0;
+  const service = createOrderService({
+    orderStore: createOrderStore(db), userService, getApiKey: () => 'mock-only',
+    fetchImpl: async (url) => {
+      if (url.endsWith('/api/profile.php')) return Response.json({ status: 'success', data: [{ money: '100000' }] });
+      if (url.includes('action=quote')) return Response.json(quote);
+      if (url.includes('action=history')) return Response.json({ orders: [], next_cursor: null, wallet: { balance: 100000, held_balance: 0, available_balance: 100000 } });
+      if (++createCalls === 1) throw new Error('lost create response');
+      return Response.json({ order: released, replayed: true });
+    },
+  });
+  const key = randomUUID();
+  assert.equal((await service.pay(key, payment, user.id)).body.outcome, 'pending');
+  assert.equal(service.wallet(user.id).balance, 16000);
+  assert.equal((await service.retry(key, user.id)).body.order.paymentState, 'released');
+  assert.equal(service.wallet(user.id).balance, 16000);
+  const history = createShipXuHistoryService(db, {
+    getApiKey: () => 'mock-only', queueWalletOperation: service.queueWalletOperation,
+    request: async () => ({ orders: [released], next_cursor: null }),
+  });
+  assert.equal(history.historyFor(user.id).transactions[0].status, 'Chờ hoàn tiền');
+  await history.sync();
+  assert.equal(service.wallet(user.id).balance, 32000);
+  assert.equal((await service.retry(key, user.id)).body.outcome, 'paid');
+  assert.equal(createCalls, 2);
+  assert.equal(service.wallet(user.id).balance, 32000);
+});

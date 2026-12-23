@@ -1,21 +1,22 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { fetchShipXu, historyQuery } from './shipxu.js';
+import { cancelShipXuOrder, fetchShipXu, historyQuery } from './shipxu.js';
 
 const activeInterval = 30000;
+const queuedInterval = 10000;
 const settledInterval = 300000;
-const terminalStatuses = ['completed', 'failed', 'refunded'];
+const terminalStatuses = ['completed', 'failed', 'refunded', 'cancelled', 'canceled'];
 
-const historyRows = `SELECT o.*, h.snapshot_json, h.checked_at,
+const historyRows = `SELECT o.*, u.role, h.snapshot_json, h.checked_at,
   COALESCE((SELECT SUM(amount_vnd) FROM wallet_transactions WHERE order_id = o.id AND type = 'REFUND'), 0) AS credited_vnd
   FROM orders o JOIN users u ON u.id = o.user_id
   LEFT JOIN shipxu_order_history h ON h.order_id = o.id
-  WHERE u.role = 'CTV' AND o.payment_state = 'paid'`;
+  WHERE o.payment_state = 'paid' AND (u.role = 'CTV' OR json_extract(o.upstream_json, '$.payment_state') = 'held')`;
 
 function refundTarget(row, snapshot) {
   if (snapshot?.refund_pending !== false || !Number.isSafeInteger(row.cost_vnd) || row.cost_vnd <= 0 ||
       !Number.isSafeInteger(row.sale_vnd) || row.sale_vnd <= 0) return null;
   // A released, failed payment has no remaining charge at ShipXu.
-  if (snapshot.status === 'failed' && snapshot.payment_state === 'released') return row.sale_vnd;
+  if (terminalStatuses.includes(snapshot.status) && snapshot.status !== 'completed' && snapshot.payment_state === 'released') return row.sale_vnd;
   const refund = snapshot.refunded_vnd;
   if (snapshot.payment_state !== 'paid' || !Number.isSafeInteger(refund) || refund < 0 || refund > row.cost_vnd) return null;
   const cost = BigInt(row.cost_vnd);
@@ -26,21 +27,22 @@ function isSettled(row) {
   if (!row.snapshot_json) return false;
   const snapshot = JSON.parse(row.snapshot_json);
   const target = refundTarget(row, snapshot);
-  return terminalStatuses.includes(snapshot.status) && target !== null && row.credited_vnd >= target &&
+  return terminalStatuses.includes(snapshot.status) && target !== null && (row.role !== 'CTV' || row.credited_vnd >= target) &&
     (snapshot.status !== 'refunded' || target > 0);
 }
 
 export function hasUnsettledOrders(db, userId) {
-  return db.prepare(`${historyRows} AND o.user_id = ?`).all(userId).some((row) => !isSettled(row));
+  return db.prepare(`${historyRows} AND u.role = 'CTV' AND o.user_id = ?`).all(userId).some((row) => !isSettled(row));
 }
 
 function displayHistory(row) {
   const snapshot = JSON.parse(row.snapshot_json);
   const display = JSON.parse(row.display_json);
-  const statusLabels = { pending: 'Đang chờ', processing: 'Đang xử lý', completed: 'Hoàn tất', failed: 'Thất bại', refunded: 'Đã hoàn tiền' };
+  const queued = snapshot.status === 'pending' && snapshot.payment_state === 'held';
+  const statusLabels = { pending: queued ? 'Hàng chờ' : 'Đang chờ', processing: 'Đang xử lý', completed: 'Hoàn tất', failed: 'Thất bại', refunded: 'Đã hoàn tiền', cancelled: 'Đã hủy', canceled: 'Đã hủy' };
   let status = statusLabels[snapshot.status] ?? snapshot.status;
   const refundPending = snapshot.refund_pending === true || (refundTarget(row, snapshot) ?? 0) > row.credited_vnd;
-  if (snapshot.status === 'refunded' || (terminalStatuses.includes(snapshot.status) && row.credited_vnd > 0)) {
+  if (snapshot.status === 'refunded' || (terminalStatuses.includes(snapshot.status) && (row.credited_vnd > 0 || snapshot.payment_state === 'released'))) {
     status = row.credited_vnd >= row.sale_vnd ? 'Đã hoàn tiền' : row.credited_vnd > 0 ? 'Đã hoàn một phần' : 'Chờ hoàn tiền';
   }
   return {
@@ -59,6 +61,10 @@ function displayHistory(row) {
     status,
     orderStatus: snapshot.status,
     paymentState: snapshot.payment_state,
+    queuePosition: queued ? snapshot.queue_position ?? null : null,
+    canCancel: queued && snapshot.can_cancel === true,
+    cancelReadyAt: Number.isSafeInteger(snapshot.cancel_ready_in) && snapshot.cancel_ready_in >= 0
+      ? row.checked_at + snapshot.cancel_ready_in * 1000 : null,
     roomId: snapshot.room_id,
     vnmodMatch: snapshot.vnmod_match ?? null,
     retryable: false,
@@ -68,6 +74,7 @@ function displayHistory(row) {
 export function createShipXuHistoryService(db, {
   getApiKey = () => process.env.SHIPXU_API_KEY?.trim(),
   request = fetchShipXu,
+  cancelRequest = cancelShipXuOrder,
   now = Date.now,
   queueWalletOperation = (operation) => Promise.resolve().then(operation),
 } = {}) {
@@ -75,6 +82,7 @@ export function createShipXuHistoryService(db, {
   let syncError = '';
   let nextAttemptAt = 0;
   const find = db.prepare(`${historyRows} AND o.id = ?`);
+  const findByCode = db.prepare(`${historyRows} AND o.external_order_code = ?`);
   const touch = db.prepare(`INSERT INTO shipxu_order_history (order_id, checked_at) VALUES (?, ?)
     ON CONFLICT(order_id) DO UPDATE SET checked_at = excluded.checked_at`);
   const saveSnapshot = db.prepare(`INSERT INTO shipxu_order_history (order_id, snapshot_json, checked_at) VALUES (?, ?, ?)
@@ -83,6 +91,9 @@ export function createShipXuHistoryService(db, {
   const save = db.transaction((id, snapshot, fingerprint) => {
     const row = find.get(id);
     if (!row || row.credential_fingerprint !== fingerprint || row.external_order_code !== snapshot.order_code) return;
+    const previous = row.snapshot_json && JSON.parse(row.snapshot_json);
+    if (previous && ((terminalStatuses.includes(previous.status) && !terminalStatuses.includes(snapshot.status)) ||
+        (previous.updated_at && snapshot.updated_at && previous.updated_at > snapshot.updated_at))) return;
     const payment = JSON.parse(row.payment_json);
     if (snapshot.total_vnd !== row.cost_vnd || snapshot.amount_millions !== payment.amount_millions ||
         (snapshot.server_id != null && snapshot.server_id !== payment.server_id)) {
@@ -90,7 +101,7 @@ export function createShipXuHistoryService(db, {
     }
 
     const target = refundTarget(row, snapshot);
-    if (target !== null && target > row.credited_vnd) {
+    if (row.role === 'CTV' && target !== null && target > row.credited_vnd) {
       const purchase = db.prepare("SELECT 1 FROM wallet_transactions WHERE order_id = ? AND type = 'PURCHASE' AND amount_vnd = ?").get(id, row.sale_vnd);
       const wallet = db.prepare('SELECT * FROM wallets WHERE user_id = ?').get(row.user_id);
       if (!purchase || !wallet) throw new Error('Không tìm thấy thanh toán gốc của CTV.');
@@ -129,8 +140,12 @@ export function createShipXuHistoryService(db, {
     if (time < nextAttemptAt) return;
     const rows = db.prepare(`${historyRows} AND o.credential_fingerprint = ? AND o.external_order_code IS NOT NULL
       AND (h.checked_at IS NULL OR h.checked_at <= ?)
-      ORDER BY COALESCE(h.checked_at, 0), o.created_at DESC`).all(fingerprint, time - activeInterval)
-      .filter((row) => !isSettled(row) || time - row.checked_at >= settledInterval)
+      ORDER BY COALESCE(h.checked_at, 0), o.created_at DESC`).all(fingerprint, time - queuedInterval)
+      .filter((row) => {
+        const snapshot = row.snapshot_json && JSON.parse(row.snapshot_json);
+        const interval = isSettled(row) ? settledInterval : snapshot?.payment_state === 'held' ? queuedInterval : activeInterval;
+        return row.checked_at == null || time - row.checked_at >= interval;
+      })
       .slice(0, 20);
     if (!rows.length) return;
     syncError = '';
@@ -167,7 +182,7 @@ export function createShipXuHistoryService(db, {
   }
 
   function historyFor(userId) {
-    const rows = db.prepare(`${historyRows} AND o.user_id = ? ORDER BY o.created_at DESC`).all(userId);
+    const rows = db.prepare(`${historyRows} AND u.role = 'CTV' AND o.user_id = ? ORDER BY o.created_at DESC`).all(userId);
     return {
       transactions: rows.filter((row) => row.snapshot_json).map(displayHistory),
       pendingCount: rows.filter((row) => !row.snapshot_json).length,
@@ -175,5 +190,42 @@ export function createShipXuHistoryService(db, {
     };
   }
 
-  return { sync, historyFor };
+  async function cancel(orderCode, user) {
+    const fail = (status, message) => Object.assign(new Error(message), { status });
+    if (typeof orderCode !== 'string' || !orderCode.trim() || orderCode.length > 100) throw fail(400, 'Mã đơn không hợp lệ.');
+    return queueWalletOperation(async () => {
+      const apiKey = getApiKey();
+      if (!apiKey) throw fail(503, 'Chưa cấu hình API Key ShipXu.');
+      const fingerprint = createHash('sha256').update(apiKey).digest('hex');
+      const row = findByCode.get(orderCode);
+      if ((user.role !== 'ADMIN' && row?.user_id !== user.id) || (row && row.credential_fingerprint !== fingerprint)) {
+        throw fail(404, 'Không tìm thấy đơn hàng.');
+      }
+      const latest = await findRemoteOrder(orderCode, apiKey);
+      if (!latest) throw fail(404, 'Không tìm thấy đơn hàng ShipXu.');
+      if (row) save(row.id, latest, fingerprint);
+      if (terminalStatuses.includes(latest.status) && latest.status !== 'completed') return { confirmed: true };
+      if (latest.status !== 'pending' || latest.payment_state !== 'held' || latest.can_cancel !== true || latest.cancel_ready_in !== 0) {
+        throw fail(409, 'Đơn hàng hiện chưa thể hủy. Vui lòng kiểm tra trạng thái mới nhất.');
+      }
+
+      let cancellationError;
+      try {
+        const result = await cancelRequest(orderCode, apiKey);
+        if (result?.error || result?.success === false) cancellationError = fail(502, 'ShipXu chưa xác nhận hủy đơn.');
+      } catch (error) {
+        cancellationError = error;
+      }
+      const confirmed = await findRemoteOrder(orderCode, apiKey);
+      if (row && confirmed) save(row.id, confirmed, fingerprint);
+      if (confirmed && terminalStatuses.includes(confirmed.status) && confirmed.status !== 'completed') {
+        return { confirmed: true };
+      }
+      if (confirmed && ['processing', 'completed'].includes(confirmed.status)) throw fail(409, 'Đơn đã chuyển sang xử lý và không thể hủy.');
+      if (cancellationError) throw cancellationError;
+      return { confirmed: false };
+    });
+  }
+
+  return { sync, historyFor, cancel };
 }

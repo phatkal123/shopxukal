@@ -21,9 +21,10 @@ const paymentStates = {
   held: 'Đang giữ tiền',
   failed: 'Thất bại',
   refunded: 'Đã hoàn tiền',
+  released: 'Đã trả tiền giữ',
 };
 
-export default function AdminTransactionHistory({ transactions, revision, onCreate, onRetry, retrying }) {
+export default function AdminTransactionHistory({ transactions, revision, onCreate, onRetry, onCancel, retrying }) {
   const [search, setSearch] = useState('');
   const [code, setCode] = useState('');
   const [status, setStatus] = useState('');
@@ -194,13 +195,21 @@ export default function AdminTransactionHistory({ transactions, revision, onCrea
                       delivered={order.delivered_millions}
                       quantity={order.amount_millions}
                       unit={order.unit_label || 'M'}
-                      status={order.status === 'refunded' && order.refunded_vnd > 0 && order.refunded_vnd < order.total_vnd ? 'Đã hoàn một phần' : statuses[order.status]?.label ?? order.status}
+                      status={order.status === 'pending' && order.payment_state === 'held' ? 'Hàng chờ' : order.status === 'refunded' && order.refunded_vnd > 0 && order.refunded_vnd < order.total_vnd ? 'Đã hoàn một phần' : ['cancelled', 'canceled'].includes(order.status) ? 'Đã hủy' : statuses[order.status]?.label ?? order.status}
                       tone={order.status === 'refunded' && order.refunded_vnd > 0 && order.refunded_vnd < order.total_vnd ? 'pending' : statuses[order.status]?.tone ?? 'neutral'}
                       orderStatus={order.status}
                       vnmodMatch={order.vnmod_match}
                       orderCode={order.order_code}
                       serverId={order.server_id}
                       serverName={order.server_name}
+                      queued={order.status === 'pending' && order.payment_state === 'held'}
+                      queuePosition={order.queue_position}
+                      canCancel={order.can_cancel === true}
+                      cancelReadyAt={updatedAt && Number.isFinite(order.cancel_ready_in) ? updatedAt.getTime() + order.cancel_ready_in * 1000 : NaN}
+                      onCancel={onCancel && (async () => {
+                        await onCancel(order.order_code);
+                        setReload((value) => value + 1);
+                      })}
                     />
                   </td>
                 </tr>

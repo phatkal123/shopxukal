@@ -48,3 +48,12 @@ export function payOrder(key, payment) {
 export function retryOrder(key) {
   return sendPayment(`/api/orders/${encodeURIComponent(key)}/retry`, key);
 }
+
+export async function cancelOrder(code) {
+  const response = await apiFetch(`/api/orders/${encodeURIComponent(code)}/cancel`, {
+    method: 'POST', signal: AbortSignal.timeout(55000),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || typeof data?.confirmed !== 'boolean') throw new Error(data?.error || 'Chưa thể xác nhận hủy đơn. Vui lòng thử lại.');
+  return data;
+}

@@ -686,13 +686,20 @@ small {
 .server-choice:disabled:not(.selected) .server-info { color: var(--muted); }
 
 .server-choice {
-  min-height: 110px;
+  min-height: 80px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+  gap: 6px;
   text-align: left;
   padding: var(--space-3);
+}
+.server-heading, .server-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  width: 100%;
 }
 .server-line {
   display: flex;
@@ -701,6 +708,7 @@ small {
   font-size: 14px;
   line-height: 1.4;
   min-width: 0;
+  flex: 1 1 auto;
 }
 .server-line strong {
   font-weight: 650;
@@ -709,7 +717,7 @@ small {
 .server-line .choice-indicator { margin-top: 1px; }
 .server-price {
   display: block;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 650;
   color: var(--ink);
   white-space: nowrap;
@@ -726,8 +734,25 @@ small {
   gap: 5px;
   color: var(--brand);
   font-size: 12px;
-  margin-top: auto;
 }
+.server-capacity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  max-width: 100%;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: right;
+}
+.server-capacity small {
+  font-size: 11px;
+  font-weight: 500;
+}
+.server-capacity.muted { color: var(--muted); }
+.server-capacity.stale { color: var(--warning); }
 .amount-grid {
   grid-template-columns: repeat(auto-fit,minmax(min(100%, 96px),1fr));
   gap: var(--space-2);
@@ -1087,6 +1112,8 @@ td small {
 .payment-paid { display: inline-flex; align-items: center; gap: 4px; color: var(--brand); }
 .transaction-progress { width: 30%; min-width: 220px; }
 .order-progress { display: grid; gap: 6px; --progress-color: var(--brand); }
+.order-queue { display: grid; gap: 8px; justify-items: start; color: var(--muted); font-size: 13px; }
+.order-queue .queue-cancel { min-height: 34px; padding: 6px 12px; font-size: 13px; }
 .progress-processing { --progress-color: var(--processing); }
 .progress-pending { --progress-color: var(--warning); }
 .progress-error { --progress-color: var(--error); }
@@ -1233,7 +1260,6 @@ body:has(dialog[open]) { overflow: hidden; }
   }
   .order-panel, .payment-box { padding: 18px; }
   .server-choice {
-    min-height: 116px;
     padding: 10px;
   }
   .server-line { font-size: 13px; }
@@ -1270,7 +1296,6 @@ body:has(dialog[open]) { overflow: hidden; }
     padding-top: var(--space-5);
   }
   .step-heading { margin-bottom: 12px; }
-  .server-choice { min-height: 100px; }
   th, td { padding: 12px; }
   th:first-child, td:first-child { padding-left: 18px; }
   th:last-child, td:last-child { padding-right: 18px; }
@@ -1311,15 +1336,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .payment-jump { display: inline-flex; }
   .server-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .server-choice {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    min-height: 120px;
-    gap: var(--space-2);
-  }
-  .server-info {
-    margin-left: 0;
-    margin-top: auto;
+    gap: 6px;
   }
   .payment-lines > div, .wallet-lines > div { font-size: 14px; }
   .metric { padding: 18px; }
@@ -1489,16 +1506,8 @@ body:has(dialog[open]) { overflow: hidden; }
   .server-line { font-size: 14px; }
   .server-choice {
     min-height: 68px;
-    display: grid;
-    grid-template-columns: minmax(0,1fr) auto;
-    align-items: center;
-    gap: 4px 10px;
+    gap: 4px;
     padding: 10px 12px;
-  }
-  .server-price { font-size: 19px; }
-  .server-info {
-    grid-column: 1/-1;
-    margin-left: 26px;
   }
   .amount-grid { gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .amount-choice {
@@ -1561,27 +1570,13 @@ body:has(dialog[open]) { overflow: hidden; }
   .modal { padding: 18px; }
   input:not([type='checkbox']), select { font-size: 16px; }
 }
-/* Keep prices aligned when server names need a second line. */
-@container (min-width: 481px) and (max-width: 565px) {
-  .server-line {
-    min-height: 2.8em;
-  }
-}
-
 @container (max-width: 480px) {
   .server-grid {
     grid-template-columns: 1fr;
   }
   .server-choice {
     min-height: 68px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 4px 10px;
-  }
-  .server-info {
-    grid-column: 1 / -1;
-    margin-left: 26px;
+    gap: 4px;
   }
 }
 

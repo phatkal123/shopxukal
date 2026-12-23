@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fetchShipXu, historyQuery } from '../src/shipxu.js';
+import { cancelShipXuOrder, capacityQuery, fetchShipXu, getShipXuCapacity, historyQuery } from '../src/shipxu.js';
 import { getShipXuProfile } from '../src/profile.js';
 
 const cases = [
@@ -97,5 +97,42 @@ test('ShipXu history rejects invalid responses and reports upstream errors', asy
     assert.equal(error.status, 503);
     assert.match(error.message, /lịch sử đơn hàng/);
     return true;
+  });
+});
+
+test('Capacity requests send the selected server and preserve zero counts', async () => {
+  assert.equal(capacityQuery({}).toString(), 'action=capacity&server_id=1');
+  for (const server_id of ['0', '-1', '1.5', ['1'], '9007199254740992']) {
+    assert.equal(capacityQuery({ server_id }), null);
+  }
+  const result = await getShipXuCapacity(capacityQuery({ server_id: '2' }), 'mock-key', async (url, options) => {
+    assert.equal(new URL(url).search, '?action=capacity&server_id=2');
+    assert.equal(options.headers.Authorization, 'Bearer mock-key');
+    return Response.json({ capacity: { Remaining_threads: 0, Remaining_devices: 8, running: 4 }, updated_at: '2026-12-01T08:00:00+00:00', stale: true });
+  });
+  assert.deepEqual(result, { server_id: 2, remaining_threads: 0, remaining_devices: 8, running_count: 4, queue_count: null, queue_max: null, updated_at: '2026-12-01T08:00:00+00:00', stale: true });
+});
+
+test('Capacity falls back to public telemetry on authentication errors and keeps missing counts unknown', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const actions = [];
+  const result = await getShipXuCapacity(capacityQuery({}), 'mock-key', async (url) => {
+    const action = new URL(url).searchParams.get('action');
+    actions.push(action);
+    if (action === 'capacity') return Response.json({ error: 'login_required' }, { status: 401 });
+    return Response.json({ remaining_threads: 48, stale: true, queue_count: 5, queue_max: 30 });
+  });
+  assert.deepEqual(actions, ['capacity', 'public_capacity']);
+  assert.deepEqual(result, { server_id: 1, remaining_threads: 48, remaining_devices: null, running_count: null, queue_count: 5, queue_max: 30, updated_at: null, stale: true });
+  await assert.rejects(getShipXuCapacity(capacityQuery({}), 'mock-key', async () => Response.json({ error: 'unknown' })), { code: 'SHIPXU_INVALID_RESPONSE' });
+});
+
+test('ShipXu cancellation uses the documented POST action and order code', async () => {
+  await cancelShipXuOrder('DH_QUEUE_TEST', 'mock-key', async (url, options) => {
+    assert.equal(url, 'https://shipxu.com/api/ship-xu.php?action=cancel');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers.Authorization, 'Bearer mock-key');
+    assert.equal(options.body.get('order_code'), 'DH_QUEUE_TEST');
+    return Response.json({ success: true });
   });
 });

@@ -3,7 +3,9 @@ const operationNames = {
   quote: 'báo giá',
   profile: 'số dư tài khoản',
   create: 'tạo đơn',
+  cancel: 'hủy đơn',
   history: 'lịch sử đơn hàng',
+  capacity: 'năng lực máy chủ',
   public_capacity: 'số luồng trống',
 };
 
@@ -13,12 +15,13 @@ function shipXuError(status, code, message, upstreamStatus) {
 
 export function shipXuHttpError(status, operation) {
   const name = operationNames[operation] ?? 'dữ liệu';
-  const activity = operation === 'create' ? 'khi tạo đơn' : `khi tải ${name}`;
-  const advice = operation === 'create' ? '' : operation === 'profile'
+  const mutation = ['create', 'cancel'].includes(operation);
+  const activity = mutation ? `khi ${name}` : `khi tải ${name}`;
+  const advice = mutation ? '' : operation === 'profile'
     ? ' Vui lòng liên hệ Admin.' : operation === 'history'
       ? ' Vui lòng kiểm tra bộ lọc và thử lại.' : ' Vui lòng tải lại danh mục và thử lại.';
-  const retry = operation === 'create' ? '' : ' Vui lòng thử lại sau.';
-  const wait = operation === 'create' ? '' : ' Vui lòng chờ một lúc rồi thử lại.';
+  const retry = mutation ? '' : ' Vui lòng thử lại sau.';
+  const wait = mutation ? '' : ' Vui lòng chờ một lúc rồi thử lại.';
   switch (status) {
     case 400:
     case 422:
@@ -44,8 +47,9 @@ export function shipXuHttpError(status, operation) {
 
 export function shipXuConnectionError(error, operation, signal) {
   const name = operationNames[operation] ?? 'dữ liệu';
-  const activity = operation === 'create' ? 'tạo đơn' : `tải ${name}`;
-  const retry = operation === 'create' ? '' : ' Vui lòng thử lại sau.';
+  const mutation = ['create', 'cancel'].includes(operation);
+  const activity = mutation ? name : `tải ${name}`;
+  const retry = mutation ? '' : ' Vui lòng thử lại sau.';
   if (signal?.aborted || error?.name === 'TimeoutError' || error?.name === 'AbortError') {
     return shipXuError(504, 'SHIPXU_TIMEOUT', `ShipXu phản hồi quá lâu khi ${activity}.${retry}`);
   }
@@ -61,7 +65,7 @@ export function logShipXuFailure(operation, error, startedAt) {
   });
 }
 
-export async function readShipXu(url, operation, apiKey, fetchImpl = fetch) {
+export async function readShipXu(url, operation, apiKey, fetchImpl = fetch, request = {}) {
   const startedAt = Date.now();
   const signal = AbortSignal.timeout(10000);
   try {
@@ -69,7 +73,8 @@ export async function readShipXu(url, operation, apiKey, fetchImpl = fetch) {
     let response;
     try {
       response = await fetchImpl(url, {
-        headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
+        ...request,
+        headers: { ...request.headers, Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
         signal, redirect: 'error',
       });
     } catch (error) {
@@ -90,6 +95,14 @@ export async function readShipXu(url, operation, apiKey, fetchImpl = fetch) {
   }
 }
 
+export function cancelShipXuOrder(orderCode, apiKey, fetchImpl = fetch) {
+  return readShipXu('https://shipxu.com/api/ship-xu.php?action=cancel', 'cancel', apiKey, fetchImpl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ order_code: orderCode }),
+  });
+}
+
 export function historyQuery({ limit = '10', status, code, before }) {
   if (!['5', '10', '50', '100'].includes(limit) ||
       (status !== undefined && !['pending', 'processing', 'completed', 'failed', 'refunded'].includes(status)) ||
@@ -102,6 +115,45 @@ export function historyQuery({ limit = '10', status, code, before }) {
   if (code?.trim()) query.set('code', code.trim());
   if (before) query.set('before', before);
   return query;
+}
+
+export function capacityQuery({ server_id = '1' }) {
+  if (typeof server_id !== 'string' || !/^[1-9]\d*$/.test(server_id) || !Number.isSafeInteger(Number(server_id))) return null;
+  return new URLSearchParams({ action: 'capacity', server_id });
+}
+
+export async function getShipXuCapacity(query, apiKey = process.env.SHIPXU_API_KEY?.trim(), fetchImpl = fetch) {
+  const serverId = query.get('server_id');
+  let data;
+  let operation = 'capacity';
+  const startedAt = Date.now();
+  try {
+    data = await fetchShipXu(query, apiKey, fetchImpl);
+  } catch (error) {
+    if (error.code !== 'SHIPXU_AUTH' || !['1', '2'].includes(serverId)) throw error;
+    operation = 'public_capacity';
+    data = await fetchShipXu(new URLSearchParams({ action: operation, server_id: serverId }), apiKey, fetchImpl);
+  }
+
+  const telemetry = data?.capacity ?? data;
+  const count = (value) => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  const remainingThreads = count(telemetry?.Remaining_threads ?? telemetry?.remaining_threads);
+  if (remainingThreads === null || (data.stale !== undefined && typeof data.stale !== 'boolean') ||
+      (data.server_id !== undefined && Number(data.server_id) !== Number(serverId))) {
+    const error = shipXuError(502, 'SHIPXU_INVALID_RESPONSE', 'ShipXu trả về năng lực máy chủ không hợp lệ. Vui lòng thử lại sau.', 200);
+    logShipXuFailure(operation, error, startedAt);
+    throw error;
+  }
+  return {
+    server_id: Number(serverId),
+    remaining_threads: remainingThreads,
+    remaining_devices: count(telemetry.Remaining_devices ?? telemetry.remaining_devices),
+    running_count: count(telemetry.running_count ?? telemetry.running),
+    queue_count: count(data.queue_count ?? telemetry.queue_count),
+    queue_max: count(data.queue_max ?? telemetry.queue_max),
+    updated_at: typeof data.updated_at === 'string' ? data.updated_at : null,
+    stale: data.stale ?? false,
+  };
 }
 
 export async function fetchShipXu(query, apiKey = process.env.SHIPXU_API_KEY?.trim(), fetchImpl = fetch) {

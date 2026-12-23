@@ -7,6 +7,7 @@ import Modal from '../components/Modal.jsx';
 import { formatMoney, orderTypes } from '../lib/shop.js';
 import { getCatalog } from '../service/catalog.js';
 import { getQuote } from '../service/quote.js';
+import { getCapacity } from '../service/capacity.js';
 
 const type = orderTypes[0];
 const unavailableTypes = orderTypes.slice(1);
@@ -63,6 +64,23 @@ function ChoiceIndicator({ selected }) {
   );
 }
 
+function ServerCapacity({ state }) {
+  if (!state) return <span className="server-capacity muted">Đang tải…</span>;
+  if (state.error) return <span className="server-capacity muted" title={state.error}>Chưa có số luồng</span>;
+  const { remaining_threads, remaining_devices, running_count, queue_count, queue_max, stale } = state.data;
+  const details = [
+    remaining_devices !== null ? `${remaining_devices} thiết bị trống` : null,
+    running_count !== null ? `${running_count} đang chạy` : null,
+  ].filter(Boolean).join(' · ');
+  return (
+    <span className={`server-capacity${stale ? ' stale' : ''}`}>
+      <span className="numeric">{remaining_threads} luồng{remaining_threads === 0 && queue_count !== null && queue_max !== null ? ` · Chờ ${queue_count}/${queue_max}` : ''}</span>
+      {details && <small>{details}</small>}
+      {stale && <small>Dữ liệu cũ</small>}
+    </span>
+  );
+}
+
 export default function CreateOrder({
   balance,
   isCollaborator,
@@ -79,6 +97,7 @@ export default function CreateOrder({
   const [showAllAmounts, setShowAllAmounts] = useState(false);
   const [catalog, setCatalog] = useState(null);
   const [catalogError, setCatalogError] = useState('');
+  const [capacityState, setCapacityState] = useState(null);
   const [reload, setReload] = useState(0);
   const [quoteState, setQuoteState] = useState(null);
   const [quoteReload, setQuoteReload] = useState(0);
@@ -129,6 +148,29 @@ export default function CreateOrder({
     ?? servers.find((item) => canOrder(catalog, item) && item.configured_packages?.length > 0)
     ?? servers.find((item) => canOrder(catalog, item))
     ?? servers[0];
+  const capacityServerId = server?.enabled ? server.id : null;
+  const activeCapacity = capacityState?.serverId === capacityServerId ? capacityState : null;
+
+  useEffect(() => {
+    setCapacityState(null);
+    if (capacityServerId === null) return;
+    const controller = new AbortController();
+    let timer;
+
+    async function loadCapacity() {
+      try {
+        const data = await getCapacity(capacityServerId, controller.signal);
+        if (!controller.signal.aborted) setCapacityState({ serverId: capacityServerId, data });
+      } catch (error) {
+        if (!controller.signal.aborted) setCapacityState({ serverId: capacityServerId, error: error.message });
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(loadCapacity, 30000);
+      }
+    }
+
+    loadCapacity();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [capacityServerId]);
   const amounts = useMemo(() => getAmounts(catalog, server), [catalog, server]);
   const unit = server?.unit_short ?? 'M';
   const rateUnit = server?.rate_unit ?? `1${unit}`;
@@ -319,7 +361,10 @@ export default function CreateOrder({
               </div>
             </Step>
 
-            <Step number="2" title="Máy chủ xử lý">
+            <Step number="2" title="Máy chủ xử lý" detail={[
+              displayedQuote ? `${formatMoney(displayedQuote.price_per_million)}/${rateUnit}` : null,
+              activeCapacity?.data && !activeCapacity.data.stale ? `${activeCapacity.data.remaining_threads} luồng` : null,
+            ].filter(Boolean).join(' · ')}>
               {catalog && !servers.length && <p className="muted">Chưa có máy chủ cho hình thức này.</p>}
               <div className="choice-grid server-grid" role="group" aria-labelledby="step-2">
                 {servers.map((item) => {
@@ -340,23 +385,31 @@ export default function CreateOrder({
                         setShowAllAmounts(false);
                       }}
                     >
-                      <span className="server-line">
-                        <ChoiceIndicator selected={server?.id === item.id} />
-                        <strong>{item.name}</strong>
+                      <span className="server-heading">
+                        <span className="server-line">
+                          <ChoiceIndicator selected={server?.id === item.id} />
+                          <strong>{item.name}</strong>
+                        </span>
+                        {item.enabled && server?.id === item.id && <ServerCapacity state={activeCapacity} />}
                       </span>
-                      <span className="server-price numeric">
-                        {serverQuote ? formatMoney(serverQuote.price_per_million) : '—'}
-                        <span>/{item.rate_unit ?? '1M'}</span>
-                      </span>
-                      <span className={`server-info${isCollaborator && !item.configured_packages?.length && canOrder(catalog, item) ? ' pricing-pending' : ''}`}>
-                        {item.enabled && item.ordering_available && catalog.ordering_available
-                          ? isCollaborator && !item.configured_packages?.length ? 'Chưa cấu hình giá' : <><span className="live-dot" />Đang mở</>
-                          : 'Tạm ngừng nhận đơn'}
+                      <span className="server-meta">
+                        <span className="server-price numeric">
+                          {serverQuote ? formatMoney(serverQuote.price_per_million) : '—'}
+                          <span>/{item.rate_unit ?? '1M'}</span>
+                        </span>
+                        <span className={`server-info${isCollaborator && !item.configured_packages?.length && canOrder(catalog, item) ? ' pricing-pending' : ''}`}>
+                          {item.enabled && item.ordering_available && catalog.ordering_available
+                            ? isCollaborator && !item.configured_packages?.length ? 'Chưa cấu hình giá' : <><span className="live-dot" />Đang mở</>
+                            : 'Tạm ngừng nhận đơn'}
+                        </span>
                       </span>
                     </button>
                   );
                 })}
               </div>
+              {activeCapacity?.data?.remaining_threads === 0 && !activeCapacity.data.stale && orderingAvailable && (
+                <p className="notice warning" role="status">Máy chủ đang hết luồng trống. Đơn sẽ vào hàng chờ nếu ShipXu còn nhận đơn.</p>
+              )}
             </Step>
 
             <Step number="3" title={isAmmo ? 'Số đạn cần nhận' : 'Số Xu cần nhận'} detail={amountDetail}>

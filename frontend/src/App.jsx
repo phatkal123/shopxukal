@@ -7,7 +7,7 @@ import AdminTransactionHistory from './pages/AdminTransactionHistory.jsx';
 import Login from './pages/Login.jsx';
 import Collaborators from './pages/Collaborators.jsx';
 import { formatMoney } from './lib/shop.js';
-import { getWallet, payOrder, retryOrder } from './service/order.js';
+import { cancelOrder, getWallet, payOrder, retryOrder } from './service/order.js';
 import { getSession, logout } from './service/auth.js';
 
 function readPendingPayment(storageKey) {
@@ -134,7 +134,7 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
     };
     window.addEventListener('storage', sync);
     window.addEventListener('focus', refreshOnFocus);
-    const walletTimer = isAdmin ? null : setInterval(refreshOnFocus, 5000);
+    const walletTimer = setInterval(refreshOnFocus, isAdmin ? 15000 : 5000);
     return () => {
       controller.abort();
       clearInterval(walletTimer);
@@ -179,7 +179,9 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
       }
 
       if (result.outcome === 'paid') {
-        setPaymentMessage({ text: 'Thanh toán thành công. Đã lưu đơn hàng.', type: 'success' });
+        const message = result.order?.paymentState === 'held' ? 'Đơn đã vào hàng chờ. Số tiền đang được giữ cho đơn hàng.'
+          : result.order?.paymentState === 'released' ? 'Đơn đã kết thúc. Đang cập nhật tiền hoàn vào ví.' : 'Thanh toán thành công. Đã lưu đơn hàng.';
+        setPaymentMessage({ text: message, type: 'success' });
         setActiveTab('history');
       } else {
         setPaymentMessage({ text: result.error || 'Giao dịch đang chờ xác nhận.', type: result.outcome === 'rejected' ? 'error' : 'warning' });
@@ -217,6 +219,17 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
     const pending = pendingPaymentRef.current;
     const savedOnBackend = wallet.transactions.some((order) => order.idempotencyKey === key);
     return processPayment(key, pending?.key === key && !savedOnBackend ? pending.payment : undefined);
+  }
+
+  async function cancelQueuedOrder(code) {
+    try {
+      const result = await cancelOrder(code);
+      applyWallet(result.wallet);
+      setPaymentMessage({ text: result.confirmed ? 'Đơn đã được hủy hoặc kết thúc. Số dư được cập nhật theo kết quả ShipXu.' : 'Đã gửi yêu cầu hủy. Đang chờ ShipXu xác nhận.', type: result.confirmed ? 'success' : 'warning' });
+    } catch (error) {
+      setPaymentMessage({ text: error.message, type: 'error' });
+      await refreshWallet();
+    }
   }
 
   return (
@@ -293,6 +306,7 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
             revision={wallet.revision}
             onCreate={() => setActiveTab('create')}
             onRetry={retryPayment}
+            onCancel={cancelQueuedOrder}
             retrying={paying}
           />
         )}
@@ -307,6 +321,7 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
             showDelivery
             onCreate={() => setActiveTab('create')}
             onRetry={retryPayment}
+            onCancel={cancelQueuedOrder}
             retrying={paying}
           />
         )}

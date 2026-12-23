@@ -5,7 +5,7 @@ import { openDatabase } from './db.js';
 import { createAuth } from './auth.js';
 import { createOrderStore } from './order-store.js';
 import { createUserService } from './users.js';
-import { fetchShipXu, historyQuery } from './shipxu.js';
+import { capacityQuery, fetchShipXu, getShipXuCapacity, historyQuery } from './shipxu.js';
 import { createShipXuHistoryService } from './history.js';
 
 const app = express();
@@ -93,6 +93,16 @@ async function requestShipXu(res, query, transform) {
 
 app.get('/api/catalog', (req, res) => requestShipXu(res, 'action=catalog', (data) => userService.catalogFor(req.user, data)));
 
+app.get('/api/capacity', async (req, res) => {
+  const query = capacityQuery(req.query);
+  if (!query) return res.status(400).json({ error: 'ID máy chủ không hợp lệ.' });
+  try {
+    res.set('Cache-Control', 'no-store').json(await getShipXuCapacity(query));
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.status ? error.message : 'Không thể tải năng lực máy chủ ShipXu.' });
+  }
+});
+
 app.get('/api/orders/history', auth.requireAdmin, (req, res) => {
   const query = historyQuery(req.query);
   if (!query) return res.status(400).json({ error: 'Bộ lọc lịch sử đơn hàng không hợp lệ.' });
@@ -145,6 +155,16 @@ app.post('/api/orders/:key/retry', async (req, res) => {
   if (req.user.role === 'CTV' && result.body.outcome === 'paid') void historyService.sync();
   result.body.wallet = walletWithHistory(result.body.wallet, req.user);
   res.set('Cache-Control', 'no-store').status(result.status).json(result.body);
+});
+
+app.post('/api/orders/:code/cancel', async (req, res) => {
+  try {
+    const result = await historyService.cancel(req.params.code, req.user);
+    const wallet = await orderService.refreshWallet(req.user.id);
+    res.set('Cache-Control', 'no-store').json({ ...result, wallet: walletWithHistory(wallet, req.user) });
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.status ? error.message : 'Chưa thể xác nhận hủy đơn. Vui lòng kiểm tra lịch sử.' });
+  }
 });
 
 app.use('/api', (req, res) => {
