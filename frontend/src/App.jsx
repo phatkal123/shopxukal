@@ -8,6 +8,7 @@ import Login from './pages/Login.jsx';
 import Collaborators from './pages/Collaborators.jsx';
 import { formatMoney } from './lib/shop.js';
 import { cancelOrder, getWallet, payOrder, retryOrder } from './service/order.js';
+import { releaseUnreceivedOrder } from './service/users.js';
 import { getSession, logout } from './service/auth.js';
 
 function readPendingPayment(storageKey) {
@@ -99,6 +100,9 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
   const payingRef = useRef(false);
   const [paying, setPaying] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState(null);
+  const pendingOrders = wallet.transactions.filter((order) => order.retryable);
+  const localOnly = pendingPayment && !pendingOrders.some((order) => order.idempotencyKey === pendingPayment.key);
+  const paymentPending = Boolean(pendingPayment || pendingOrders.length || paying);
 
   const applyWallet = useCallback((next) => {
     if (!next || !Number.isSafeInteger(next.revision)) return;
@@ -207,7 +211,7 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
   }
 
   async function createOrder(payment) {
-    if (payingRef.current || pendingPaymentRef.current || wallet.balance === null || walletError || payment.total_vnd > wallet.balance) return;
+    if (pendingOrders.length || payingRef.current || pendingPaymentRef.current || wallet.balance === null || walletError || payment.total_vnd > wallet.balance) return;
     const saved = readPendingPayment(pendingPaymentStorageKey);
     if (saved) {
       pendingPaymentRef.current = saved;
@@ -229,6 +233,28 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
     const pending = pendingPaymentRef.current;
     const savedOnBackend = wallet.transactions.some((order) => order.idempotencyKey === key);
     return processPayment(key, pending?.key === key && !savedOnBackend ? pending.payment : undefined);
+  }
+
+  async function releaseAdminOrder(order) {
+    const requestKey = order.idempotencyKey.replaceAll('-', '');
+    if (payingRef.current || !window.confirm(
+      `ShipXu đã xác nhận không nhận giao dịch ${requestKey} và không trừ tiền?\n\n` +
+      `Xác nhận để giải phóng khoản giữ ${formatMoney(order.total)} của Admin.`
+    )) return;
+    payingRef.current = true;
+    setPaying(true);
+    try {
+      const { wallet: next } = await releaseUnreceivedOrder(user.id, order.idempotencyKey);
+      applyWallet(next);
+      if (pendingPaymentRef.current?.key === order.idempotencyKey) savePendingPayment(null);
+      setPaymentMessage({ text: `Đã giải phóng khoản giữ ${formatMoney(order.total)}.`, type: 'success' });
+    } catch (error) {
+      setPaymentMessage({ text: error.message, type: 'error' });
+      await refreshWallet();
+    } finally {
+      payingRef.current = false;
+      setPaying(false);
+    }
   }
 
   async function cancelQueuedOrder(code) {
@@ -299,10 +325,27 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
             {paymentMessage.text}
           </p>
         )}
-        {pendingPayment && (
-          <div className="notice warning" role="status">
+        {pendingOrders.map((order) => (
+          <div key={order.idempotencyKey} className="notice warning" role="status">
             <div>
               <strong>Giao dịch chưa được xác nhận</strong>
+              <p>{formatMoney(order.total)} · {order.server}</p>
+              {isAdmin && <p>Mã gửi ShipXu <code style={{ overflowWrap: 'anywhere' }}>{order.idempotencyKey.replaceAll('-', '')}</code></p>}
+              <div>
+                <button className="text-button" disabled={paying} onClick={() => retryPayment(order.idempotencyKey)}>
+                  {paying ? 'Đang xử lý…' : 'Thử lại cùng giao dịch'}
+                </button>
+              </div>
+              {isAdmin && <button className="text-button" disabled={paying} onClick={() => releaseAdminOrder(order)}>
+                Xác nhận ShipXu chưa nhận đơn và trả tiền
+              </button>}
+            </div>
+          </div>
+        ))}
+        {localOnly && (
+          <div className="notice warning" role="status">
+            <div>
+              <strong>Giao dịch trên thiết bị này chưa được xác nhận</strong>
               <p>{formatMoney(pendingPayment.payment.total_vnd)} · {pendingPayment.payment.serverName}</p>
               <button className="text-button" disabled={paying} onClick={() => retryPayment(pendingPayment.key)}>
                 {paying ? 'Đang xử lý…' : 'Thử lại cùng giao dịch'}
@@ -342,7 +385,7 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
             balance={wallet.balance ?? 0}
             heldBalance={isAdmin ? wallet.adminHeldBalance ?? 0 : wallet.heldBalance}
             walletReady={wallet.balance !== null && !walletError}
-            paymentPending={Boolean(pendingPayment) || paying}
+            paymentPending={paymentPending}
             onCreate={createOrder}
           />
         )}

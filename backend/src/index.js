@@ -70,6 +70,10 @@ app.post('/api/users/:id/orders/:key/release', auth.requireAdmin, async (req, re
   }
   try {
     await orderService.releaseUnreceived(req.params.key, req.params.id, req.user.id);
+    if (req.params.id === req.user.id) {
+      const wallet = await orderService.refreshWallet(req.user.id);
+      return res.json({ wallet: walletWithHistory(wallet, req.user) });
+    }
     res.json({ user: userService.get(req.params.id) });
   } catch (error) {
     res.status(error.status || 500).json({ error: error.status ? error.message : 'Không thể giải phóng khoản tạm giữ.' });

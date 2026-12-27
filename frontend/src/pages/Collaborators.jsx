@@ -282,7 +282,7 @@ function CollaboratorDetail({ initialUser, view, availableBalance, onClose, onCh
     setSaving(true);
     setError('');
     try {
-      const updated = await releaseUnreceivedOrder(user.id, order.idempotencyKey);
+      const { user: updated } = await releaseUnreceivedOrder(user.id, order.idempotencyKey);
       const message = `Đã giải phóng ${formatMoney(order.total)} cho ${user.username}.`;
       setUser(updated);
       setPending((current) => current.filter((item) => item.idempotencyKey !== order.idempotencyKey));

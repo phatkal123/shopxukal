@@ -43,6 +43,7 @@ async function fixture(t, fetchImpl, initialBalance = 50000) {
     balance -= Number(request.body.get('total_vnd'));
   }
   return {
+    db,
     orderStore: createOrderStore(db),
     getApiKey: () => 'mock-only',
     setBalance: (next) => { balance = next; },
@@ -228,4 +229,30 @@ test('A rejected payment or a failed connection before sending releases the firs
   assert.equal((await service.pay(uncertain, payment)).body.outcome, 'pending');
   assert.equal((await service.retry(uncertain)).body.outcome, 'pending');
   assert.equal(service.wallet().heldBalance, 14740);
+});
+
+test('Admin devices share unresolved orders and only the owner can release a confirmed unreceived payment', async (t) => {
+  const key = randomUUID();
+  let creates = 0;
+  const options = await fixture(t, async (url) => {
+    if (url.includes('action=quote')) return Response.json(quote);
+    creates++;
+    throw new DOMException('Timeout', 'TimeoutError');
+  });
+  options.db.prepare("INSERT INTO users (id, username, password_hash, role) VALUES ('other', 'other', 'test-only', 'ADMIN')").run();
+  const service = createOrderService(options);
+  assert.equal((await service.pay(key, payment)).body.outcome, 'pending');
+  const otherDevice = await service.refreshWallet('test-admin');
+  assert.equal(otherDevice.transactions[0].idempotencyKey, key);
+  assert.equal(otherDevice.transactions[0].retryable, true);
+  assert.equal(otherDevice.adminHeldBalance, payment.total_vnd);
+  assert.deepEqual(service.wallet('other').transactions, []);
+  await assert.rejects(service.releaseUnreceived(key, 'test-admin', 'other'), { status: 409 });
+  await service.releaseUnreceived(key, 'test-admin', 'test-admin');
+  await assert.rejects(service.releaseUnreceived(key, 'test-admin', 'test-admin'), { status: 409 });
+  assert.equal(service.wallet('test-admin').adminHeldBalance, 0);
+  assert.equal(service.wallet('test-admin').balance, 50000);
+  assert.equal(service.paymentStatus(key, 'test-admin').state, 'failed');
+  assert.equal((await service.retry(key)).body.outcome, 'rejected');
+  assert.equal(creates, 1);
 });

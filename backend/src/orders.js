@@ -147,7 +147,8 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
       profileError,
       profileErrorStatus,
       revision: state.revision,
-      transactions: records.map((record) => displayOrder(record, userId)).sort((a, b) => b.date.localeCompare(a.date)),
+      transactions: records.filter((record) => !userId || record.userId === userId)
+        .map((record) => displayOrder(record, userId)).sort((a, b) => b.date.localeCompare(a.date)),
     };
   }
 
@@ -463,7 +464,9 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
   function releaseUnreceived(key, userId, adminId) {
     return queueWalletOperation(() => {
       const record = validPaymentKey(key) && state.orders[key.toLowerCase()];
-      if (!record || record.userId !== userId || orderStore.role(userId) !== 'CTV' || orderStore.role(adminId) !== 'ADMIN' ||
+      const ownPayment = userId === adminId;
+      if (!record || record.userId !== userId || orderStore.role(adminId) !== 'ADMIN' ||
+          (!ownPayment && orderStore.role(userId) !== 'CTV') ||
           !isHeld(record) || record.upstream || inFlight.has(record.key)) {
         throw Object.assign(new Error('Giao dịch không còn đủ điều kiện giải phóng tiền. Hãy kiểm tra lại trạng thái.'), { status: 409 });
       }
