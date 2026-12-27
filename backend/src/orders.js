@@ -3,6 +3,7 @@ import { getShipXuProfile } from './profile.js';
 import { fetchShipXu, shipXuHttpError, shipXuConnectionError, logShipXuFailure } from './shipxu.js';
 
 const endpoint = 'https://shipxu.com/api/ship-xu.php';
+const createTimeout = 20000;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function validPaymentKey(key) {
@@ -174,12 +175,12 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
     });
   }
 
-  function commit(record) {
+  function commit(record, performedBy) {
     const next = {
       revision: state.revision + 1,
       orders: { ...state.orders, [record.key]: record },
     };
-    orderStore.save(record, next.revision);
+    orderStore.save(record, next.revision, performedBy);
     state = next;
   }
 
@@ -193,6 +194,64 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
   function completedResult(record) {
     if (record.state === 'paid') return result(record.userId, 200, 'paid', undefined, record);
     return result(record.userId, 409, 'rejected', record.error || 'Giao dịch đã thất bại.', record);
+  }
+
+  function acceptOrder(record, order, data, overdue) {
+    const matches = (order?.server_id === record.payment.server_id || (overdue && order?.server_id == null)) &&
+      order.amount_millions === record.payment.amount_millions && order.total_vnd === record.cost;
+    const queued = matches && order.status === 'pending' && order.payment_state === 'held';
+    const released = matches && ['failed', 'refunded', 'cancelled', 'canceled'].includes(order.status) && order.payment_state === 'released';
+    if (typeof order?.order_code !== 'string' || !order.order_code || typeof order.status !== 'string' ||
+        !(order.payment_state === 'paid' || queued || released)) return false;
+
+    commit({
+      ...record,
+      state: 'paid',
+      upstream: {
+        order_code: order.order_code,
+        status: order.status,
+        payment_state: order.payment_state,
+        room_id: typeof order.room_id === 'string' ? order.room_id : undefined,
+        radar_dispatch: data.radar_dispatch,
+        replayed: data.replayed === true,
+        queue_position: order.queue_position,
+        can_cancel: order.can_cancel,
+        cancel_ready_in: order.cancel_ready_in,
+        cancel_after_timeout: queued && overdue,
+      },
+    });
+    return true;
+  }
+
+  async function reconcileOverdue(request, apiKey, now) {
+    const fingerprint = createHash('sha256').update(apiKey).digest('hex');
+    const overdue = Object.values(state.orders).filter((record) =>
+      isHeld(record) && !inFlight.has(record.key) && record.credentialFingerprint === fingerprint &&
+      now - Date.parse(record.date) >= createTimeout);
+    if (!overdue.length) return;
+
+    // History is read-only. Replaying create could place a new order after a lost request.
+    const { orders } = await request(new URLSearchParams({ action: 'history', limit: '100' }), apiKey);
+    for (const record of overdue) {
+      const matches = orders.filter((order) => order.request_key === record.key.replaceAll('-', ''));
+      if (matches.length !== 1) continue;
+      const [order] = matches;
+      if (order.amount_millions !== record.payment.amount_millions || order.total_vnd !== record.cost ||
+          (order.server_id != null && order.server_id !== record.payment.server_id)) continue;
+
+      await queueWalletOperation(async () => {
+        if (state.orders[record.key] !== record || inFlight.has(record.key) || getApiKey() !== apiKey ||
+            Object.values(state.orders).some((other) => other.upstream?.order_code === order.order_code)) return;
+        if (acceptOrder(record, order, {}, true)) await refreshProfile(apiKey);
+      });
+    }
+  }
+
+  async function rejectPayment(record, error) {
+    const failed = { ...record, state: 'failed', error };
+    commit(failed);
+    await refreshProfile();
+    return completedResult(failed);
   }
 
   async function dispatch(key, payment, display, previous, userId) {
@@ -259,7 +318,7 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
 
     let pendingReason = 'ShipXu chưa trả về kết quả tạo đơn hợp lệ.';
     const startedAt = Date.now();
-    const signal = AbortSignal.timeout(20000);
+    const signal = AbortSignal.timeout(createTimeout);
     try {
       // The payment total is the customer's confirmed sale price. ShipXu must receive the original quote total.
       const form = new URLSearchParams({
@@ -287,6 +346,10 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
       } catch (error) {
         const failure = shipXuConnectionError(error, 'create', signal);
         logShipXuFailure('create', failure, startedAt);
+        const connectionCode = error.cause?.code;
+        if (!previous && ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT'].includes(connectionCode)) {
+          return rejectPayment(record, 'Không thể kết nối tới ShipXu để gửi đơn. Đã giải phóng khoản tạm giữ.');
+        }
         pendingReason = failure.message;
         throw failure;
       }
@@ -309,39 +372,16 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
           }
         }
       }
-      const order = data?.order;
-      const matchingOrder = order?.server_id === record.payment.server_id && order.amount_millions === record.payment.amount_millions && order.total_vnd === record.cost;
-      const queued = matchingOrder && order.status === 'pending' && order.payment_state === 'held';
-      const released = matchingOrder && ['failed', 'refunded', 'cancelled', 'canceled'].includes(order.status) && order.payment_state === 'released';
-      if (response.ok && typeof order?.order_code === 'string' && order.order_code &&
-          typeof order.status === 'string' && (order.payment_state === 'paid' || queued || released)) {
-        const paidRecord = {
-          ...record,
-          state: 'paid',
-          upstream: {
-            order_code: order.order_code,
-            status: order.status,
-            payment_state: order.payment_state,
-            room_id: typeof order.room_id === 'string' ? order.room_id : undefined,
-            radar_dispatch: data.radar_dispatch,
-            replayed: data.replayed === true,
-            queue_position: order.queue_position,
-            can_cancel: order.can_cancel,
-            cancel_ready_in: order.cancel_ready_in,
-          },
-        };
-        commit(paidRecord);
+      const overdue = Date.now() - Date.parse(record.date) >= createTimeout;
+      if (response.ok && acceptOrder(record, data?.order, data, overdue)) {
+        const paidRecord = state.orders[key];
         await refreshProfile(apiKey);
         return completedResult(paidRecord);
       }
 
-      // An authentication rejection on the first attempt confirms that the request was denied.
-      // After an uncertain attempt, the original debit must still be resolved using the same key.
-      if (!previous && (response.status === 401 || response.status === 403)) {
-        const failedRecord = { ...record, state: 'failed', error: 'ShipXu từ chối xác thực thanh toán. Vui lòng liên hệ Admin để kiểm tra API Key.' };
-        commit(failedRecord);
-        await refreshProfile(apiKey);
-        return completedResult(failedRecord);
+      // A rejection on a retry cannot establish the outcome of the original request.
+      if (!previous && !data?.order && [400, 401, 403, 422].includes(response.status)) {
+        return rejectPayment(record, `${pendingReason} Đã giải phóng khoản tạm giữ.`);
       }
       if (response.ok && data !== undefined) logShipXuFailure('create', { code: 'SHIPXU_UNCONFIRMED_RESPONSE', upstreamStatus: response.status }, startedAt);
     } catch {
@@ -357,7 +397,7 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
       // The durable hold remains available for the next retry if saving the response fails.
     }
     await refreshProfile(apiKey);
-    return result(userId, 202, 'pending', `${pendingReason} Kết quả thanh toán chưa được xác định, số tiền đang được giữ. Hãy thử lại cùng giao dịch.`, state.orders[key]);
+    return result(userId, 202, 'pending', `${pendingReason} Kết quả thanh toán chưa được xác định, số tiền đang được giữ. Hệ thống sẽ kiểm tra lịch sử ShipXu. Nếu cần, hãy thử lại cùng giao dịch.`, state.orders[key]);
   }
 
   async function pay(key, body, userId) {
@@ -414,5 +454,22 @@ export function createOrderService({ orderStore, userService, fetchImpl = fetch,
     return pay(key, record.payment, userId);
   }
 
-  return { wallet, refreshWallet, allocateBalance, pay, retry, queueWalletOperation };
+  function paymentStatus(key, userId) {
+    if (!validPaymentKey(key)) return;
+    const record = state.orders[key.toLowerCase()];
+    if (record?.userId === userId) return { key: record.key, state: record.state, error: record.error };
+  }
+
+  function releaseUnreceived(key, userId, adminId) {
+    return queueWalletOperation(() => {
+      const record = validPaymentKey(key) && state.orders[key.toLowerCase()];
+      if (!record || record.userId !== userId || orderStore.role(userId) !== 'CTV' || orderStore.role(adminId) !== 'ADMIN' ||
+          !isHeld(record) || record.upstream || inFlight.has(record.key)) {
+        throw Object.assign(new Error('Giao dịch không còn đủ điều kiện giải phóng tiền. Hãy kiểm tra lại trạng thái.'), { status: 409 });
+      }
+      commit({ ...record, state: 'failed', error: 'Admin đã xác nhận ShipXu không nhận đơn và giải phóng khoản tạm giữ.' }, adminId);
+    });
+  }
+
+  return { wallet, refreshWallet, allocateBalance, pay, retry, queueWalletOperation, reconcileOverdue, paymentStatus, releaseUnreceived };
 }

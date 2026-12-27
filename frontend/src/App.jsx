@@ -111,7 +111,7 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
 
   const refreshWallet = useCallback(async (signal) => {
     try {
-      const next = await getWallet({ signal });
+      const next = await getWallet({ signal, pendingKey: pendingPaymentRef.current?.key });
       if (!signal?.aborted) applyWallet(next);
     } catch (error) {
       if (!signal?.aborted) setWalletError(error.message);
@@ -148,7 +148,7 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
     workspaceRef.current?.scrollTo(0, 0);
   }, [activeTab]);
 
-  function savePendingPayment(intent) {
+  const savePendingPayment = useCallback((intent) => {
     if (intent) {
       localStorage.setItem(pendingPaymentStorageKey, JSON.stringify(intent));
     } else {
@@ -162,7 +162,17 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
     }
     pendingPaymentRef.current = intent;
     setPendingPayment(intent);
-  }
+  }, [pendingPaymentStorageKey]);
+
+  useEffect(() => {
+    const payment = wallet.payment;
+    if (paying || !payment || payment.key !== pendingPaymentRef.current?.key ||
+        !['paid', 'failed'].includes(payment.state)) return;
+    savePendingPayment(null);
+    setPaymentMessage(payment.state === 'failed'
+      ? { text: payment.error || 'Giao dịch đã kết thúc. Khoản tạm giữ đã được giải phóng.', type: 'error' }
+      : { text: 'Đã nhận kết quả từ ShipXu. Xem trạng thái đơn trong lịch sử giao dịch.', type: 'success' });
+  }, [wallet.payment, paying, savePendingPayment]);
 
   async function processPayment(key, payment) {
     if (payingRef.current) return;

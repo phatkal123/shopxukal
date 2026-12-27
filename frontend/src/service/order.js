@@ -12,8 +12,9 @@ export async function getOrderHistory({ limit = 10, status, code, before, signal
   return data;
 }
 
-export async function getWallet({ signal } = {}) {
-  const response = await apiFetch('/api/wallet', { signal, cache: 'no-store' });
+export async function getWallet({ signal, pendingKey } = {}) {
+  const path = pendingKey ? `/api/wallet?pendingKey=${encodeURIComponent(pendingKey)}` : '/api/wallet';
+  const response = await apiFetch(path, { signal, cache: 'no-store' });
   if (!response.ok) {
     const error = await response.json().catch(() => null);
     throw new Error(error?.error || 'Không thể tải số dư ví. Vui lòng thử lại.');

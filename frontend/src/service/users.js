@@ -22,6 +22,14 @@ export function getUserOrders(id, signal) {
   return request(`/api/users/${encodeURIComponent(id)}/orders`, { signal, cache: 'no-store' });
 }
 
+export async function releaseUnreceivedOrder(id, key) {
+  const path = `/api/users/${encodeURIComponent(id)}/orders/${encodeURIComponent(key)}/release`;
+  return (await request(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmedUnreceived: true }),
+  })).user;
+}
+
 export async function adjustUserBalance(id, adjustment) {
   return (await request(`/api/users/${encodeURIComponent(id)}/balance`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(adjustment),

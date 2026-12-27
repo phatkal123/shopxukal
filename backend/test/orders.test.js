@@ -204,3 +204,28 @@ test('new login orders are disabled before contacting ShipXu', async (t) => {
   assert.equal(result.body.outcome, 'rejected');
   assert.equal(service.wallet().transactions.length, 0);
 });
+
+test('A rejected payment or a failed connection before sending releases the first hold only', async (t) => {
+  const service = createOrderService(await fixture(t, async (url, request) => {
+    if (url.includes('action=quote')) return Response.json(quote);
+    if (request.headers['Idempotency-Key'] === disconnected) {
+      throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+    }
+    if (request.headers['Idempotency-Key'] === uncertain && !retried) {
+      retried = true;
+      throw new DOMException('Timeout', 'TimeoutError');
+    }
+    return Response.json({ error: 'unsupported_payment' }, { status: 422 });
+  }));
+  const disconnected = randomUUID();
+  const uncertain = randomUUID();
+  let retried = false;
+  for (const key of [randomUUID(), disconnected]) {
+    assert.equal((await service.pay(key, payment)).body.outcome, 'rejected');
+    assert.equal(service.wallet().heldBalance, 0);
+    assert.equal(service.wallet().balance, 50000);
+  }
+  assert.equal((await service.pay(uncertain, payment)).body.outcome, 'pending');
+  assert.equal((await service.retry(uncertain)).body.outcome, 'pending');
+  assert.equal(service.wallet().heldBalance, 14740);
+});

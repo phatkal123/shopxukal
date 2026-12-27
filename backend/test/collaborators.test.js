@@ -548,3 +548,102 @@ test('Uncertain create replay that reports a released queue order is reconciled 
   assert.equal(createCalls, 2);
   assert.equal(service.wallet(user.id).balance, 32000);
 });
+
+test('Overdue CTV order is cancelled once and refunded only after confirmed release', async (t) => {
+  const { db, user, userService } = await fixture(t);
+  const key = randomUUID();
+  let time = Date.now();
+  let creates = 0;
+  let cancellations = 0;
+  const remote = {
+    order_code: 'DH_TIMEOUT', server_id: 1, amount_millions: 4, total_vnd: 14740,
+    status: 'pending', payment_state: 'held', can_cancel: true, cancel_ready_in: 5,
+    refund_pending: false, refunded_vnd: 0, delivered_millions: 0,
+  };
+  const getApiKey = () => 'mock-only';
+  const start = () => {
+    const service = createOrderService({
+      orderStore: createOrderStore(db), userService, getApiKey,
+      fetchImpl: async (url) => {
+        if (url.endsWith('/api/profile.php')) return Response.json({ status: 'success', data: [{ username: 'parent', money: '50000' }] });
+        if (url.includes('action=quote')) return Response.json(quote);
+        if (url.includes('action=history')) return Response.json({
+          orders: [], next_cursor: null, wallet: { balance: 50000, available_balance: 35260, held_balance: 14740 },
+        });
+        creates++;
+        throw new DOMException('Timeout', 'TimeoutError');
+      },
+    });
+    const history = createShipXuHistoryService(db, {
+      getApiKey, now: () => time, queueWalletOperation: service.queueWalletOperation,
+      reconcileOverdue: service.reconcileOverdue,
+      request: async () => ({ orders: [structuredClone(remote)], next_cursor: null }),
+      cancelRequest: async (code) => {
+        assert.equal(code, remote.order_code);
+        cancellations++;
+        Object.assign(remote, { status: 'cancelled', payment_state: 'released', refund_pending: true });
+        return { success: true };
+      },
+    });
+    return { service, history };
+  };
+
+  const first = start();
+  assert.equal((await first.service.pay(key, payment, user.id)).body.outcome, 'pending');
+  time += 30000;
+  await first.history.sync();
+  assert.equal(first.service.wallet(user.id).heldBalance, 16000);
+  assert.equal(cancellations, 0);
+
+  remote.request_key = key.replaceAll('-', '');
+  await first.history.sync();
+  assert.equal(cancellations, 0);
+  assert.equal(first.service.wallet(user.id).balance, 0);
+
+  const restarted = start();
+  remote.cancel_ready_in = 0;
+  time += 15000;
+  await restarted.history.sync();
+  assert.equal(cancellations, 1);
+  assert.equal(restarted.service.wallet(user.id).balance, 0);
+
+  remote.refund_pending = false;
+  time += 60000;
+  await restarted.history.sync();
+  await restarted.history.sync();
+  assert.equal(creates, 1);
+  assert.equal(cancellations, 1);
+  assert.equal(restarted.service.wallet(user.id).balance, 16000);
+  assert.equal(userService.get(user.id).has_unsettled_orders, false);
+  assert.equal(userService.get(user.id).payment_state, 'idle');
+});
+
+test('Admin can release an unreceived order once, with an audit entry and no extra purchase', async (t) => {
+  const { db, user, userService } = await fixture(t);
+  let calls = 0;
+  const service = createOrderService({
+    orderStore: createOrderStore(db), userService, getApiKey: () => 'mock-only',
+    fetchImpl: async (url) => {
+      if (url.endsWith('/api/profile.php')) return Response.json({ status: 'success', data: [{ username: 'parent', money: '50000' }] });
+      if (url.includes('action=quote')) return Response.json(quote);
+      calls++;
+      throw new DOMException('Timeout', 'TimeoutError');
+    },
+  });
+  const key = randomUUID();
+  assert.equal((await service.pay(key, payment, user.id)).body.outcome, 'pending');
+  assert.equal(service.paymentStatus(key, 'admin'), undefined);
+  await assert.rejects(service.releaseUnreceived(key, user.id, user.id), { status: 409 });
+  await assert.rejects(service.releaseUnreceived(key, 'other', 'admin'), { status: 409 });
+  await service.releaseUnreceived(key, user.id, 'admin');
+  await assert.rejects(service.releaseUnreceived(key, user.id, 'admin'), { status: 409 });
+  assert.equal(service.paymentStatus(key, user.id).state, 'failed');
+  assert.equal((await service.retry(key, user.id)).body.outcome, 'rejected');
+  assert.equal(calls, 1);
+  assert.equal(service.wallet(user.id).heldBalance, 0);
+  assert.equal(service.wallet(user.id).balance, 16000);
+  assert.deepEqual(db.prepare("SELECT performed_by, amount_vnd FROM wallet_transactions WHERE order_id = ? AND type = 'RELEASE'").all(key),
+    [{ performed_by: 'admin', amount_vnd: 16000 }]);
+  await userService.remove(user.id, 'admin', service.allocateBalance);
+  assert.ok(userService.get(user.id).deleted_at);
+});

@@ -4,7 +4,7 @@ import Modal from '../components/Modal.jsx';
 import { formatMoney } from '../lib/shop.js';
 import { getCatalog } from '../service/catalog.js';
 import { getQuote } from '../service/quote.js';
-import { adjustUserBalance, createUser, deleteUser, getUserOrders, getUsers, updateUserPrices } from '../service/users.js';
+import { adjustUserBalance, createUser, deleteUser, getUserOrders, getUsers, releaseUnreceivedOrder, updateUserPrices } from '../service/users.js';
 import TransactionHistory from './TransactionHistory.jsx';
 
 function unitOf(server) {
@@ -226,6 +226,7 @@ function CollaboratorIdentity({ user }) {
 function CollaboratorDetail({ initialUser, view, availableBalance, onClose, onChanged, returnFocusRef }) {
   const [user, setUser] = useState(initialUser);
   const [transactions, setTransactions] = useState(null);
+  const [pending, setPending] = useState([]);
   const [historyStatus, setHistoryStatus] = useState({ pendingCount: 0, error: '' });
   const [loadError, setLoadError] = useState('');
   const [action, setAction] = useState('PRICES');
@@ -258,6 +259,7 @@ function CollaboratorDetail({ initialUser, view, availableBalance, onClose, onCh
         if (controller.signal.aborted) return;
         setUser(data.user);
         setTransactions(data.transactions);
+        setPending(data.pending ?? []);
         setHistoryStatus({ pendingCount: data.pendingCount, error: data.error });
         setLoadError('');
       } catch (error) {
@@ -269,6 +271,30 @@ function CollaboratorDetail({ initialUser, view, availableBalance, onClose, onCh
     load();
     return () => { controller.abort(); clearTimeout(timer); };
   }, [initialUser.id, reload]);
+
+  async function releaseOrder(order) {
+    const key = order.idempotencyKey.replaceAll('-', '');
+    const confirmed = window.confirm(
+      `ShipXu đã xác nhận không nhận giao dịch ${key} và không trừ tiền?\n\n` +
+      `Xác nhận để trả ${formatMoney(order.total)} về số dư khả dụng của ${user.username}.`
+    );
+    if (!confirmed) return;
+    setSaving(true);
+    setError('');
+    try {
+      const updated = await releaseUnreceivedOrder(user.id, order.idempotencyKey);
+      const message = `Đã giải phóng ${formatMoney(order.total)} cho ${user.username}.`;
+      setUser(updated);
+      setPending((current) => current.filter((item) => item.idempotencyKey !== order.idempotencyKey));
+      setNotice(message);
+      onChanged(message, updated);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setSaving(false);
+      setReload((value) => value + 1);
+    }
+  }
 
   function chooseAction(next) {
     if (next === action) return;
@@ -331,6 +357,16 @@ function CollaboratorDetail({ initialUser, view, availableBalance, onClose, onCh
         <button type="button" className="management-action" aria-pressed={action === 'DEDUCTION'} disabled={saving} onClick={() => chooseAction('DEDUCTION')}><Icon name="minus" size={19} /> Trừ tiền</button>
       </div>}
       {view === 'history' && <section className="detail-history" aria-label={`Lịch sử mua của ${user.username}`}>
+        {pending.length > 0 && <section className="detail-history" aria-label="Đơn chờ đối soát">
+          <h3>Đơn chờ đối soát</h3>
+          {pending.map((order) => <div key={order.idempotencyKey}>
+            <p>{new Date(order.date).toLocaleString('vi-VN')} · {order.server} · {formatMoney(order.total)}</p>
+            <p>Mã gửi ShipXu <code>{order.idempotencyKey.replaceAll('-', '')}</code></p>
+            <button type="button" className="secondary" disabled={saving || user.payment_state === 'active'}
+              onClick={() => releaseOrder(order)}>Xác nhận ShipXu chưa nhận đơn và trả tiền</button>
+          </div>)}
+        </section>}
+        {error && <p className="notice error" role="alert">{error}</p>}
         {transactions ? <TransactionHistory transactions={transactions} embedded showDelivery syncPending={historyStatus.pendingCount} syncError={historyStatus.error} /> : !loadError && <p className="muted" role="status">Đang tải lịch sử mua…</p>}
       </section>}
       {removing && !user.deleted_at && <form className="account-form collaborator-delete-form" onSubmit={submit}>

@@ -12,6 +12,10 @@ const historyRows = `SELECT o.*, u.role, h.snapshot_json, h.checked_at,
   LEFT JOIN shipxu_order_history h ON h.order_id = o.id
   WHERE o.payment_state = 'paid' AND (u.role = 'CTV' OR json_extract(o.upstream_json, '$.payment_state') = 'held')`;
 
+function canCancel(order) {
+  return order.status === 'pending' && order.payment_state === 'held' && order.can_cancel === true && order.cancel_ready_in === 0;
+}
+
 function refundTarget(row, snapshot) {
   if (snapshot?.refund_pending !== false || !Number.isSafeInteger(row.cost_vnd) || row.cost_vnd <= 0 ||
       !Number.isSafeInteger(row.sale_vnd) || row.sale_vnd <= 0) return null;
@@ -75,6 +79,7 @@ export function createShipXuHistoryService(db, {
   getApiKey = () => process.env.SHIPXU_API_KEY?.trim(),
   request = fetchShipXu,
   cancelRequest = cancelShipXuOrder,
+  reconcileOverdue,
   now = Date.now,
   queueWalletOperation = (operation) => Promise.resolve().then(operation),
 } = {}) {
@@ -138,6 +143,13 @@ export function createShipXuHistoryService(db, {
     const fingerprint = createHash('sha256').update(apiKey).digest('hex');
     const time = now();
     if (time < nextAttemptAt) return;
+    syncError = '';
+    try {
+      await reconcileOverdue?.(request, apiKey, time);
+    } catch (error) {
+      syncError = 'Chưa thể kiểm tra đơn chờ đối soát. Hệ thống sẽ tự động thử lại.';
+      console.warn('[ShipXu reconciliation]', { error: error.message });
+    }
     const rows = db.prepare(`${historyRows} AND o.credential_fingerprint = ? AND o.external_order_code IS NOT NULL
       AND (h.checked_at IS NULL OR h.checked_at <= ?)
       ORDER BY COALESCE(h.checked_at, 0), o.created_at DESC`).all(fingerprint, time - queuedInterval)
@@ -147,8 +159,6 @@ export function createShipXuHistoryService(db, {
         return row.checked_at == null || time - row.checked_at >= interval;
       })
       .slice(0, 20);
-    if (!rows.length) return;
-    syncError = '';
     for (const row of rows) {
       let snapshot;
       try {
@@ -163,8 +173,14 @@ export function createShipXuHistoryService(db, {
         break;
       }
       try {
-        if (snapshot) await queueWalletOperation(() => save(row.id, snapshot, fingerprint));
-        else touch.run(row.id, now());
+        if (!snapshot) {
+          touch.run(row.id, now());
+          continue;
+        }
+        await queueWalletOperation(() => save(row.id, snapshot, fingerprint));
+        if (JSON.parse(row.upstream_json).cancel_after_timeout && canCancel(snapshot)) {
+          await cancel(row.external_order_code, { id: row.user_id, role: row.role });
+        }
       } catch (error) {
         syncError = 'Có giao dịch chưa thể đối soát với ShipXu. Hệ thống sẽ tự động thử lại.';
         console.warn('[ShipXu history]', { orderId: row.id, error: error.message });
@@ -205,7 +221,7 @@ export function createShipXuHistoryService(db, {
       if (!latest) throw fail(404, 'Không tìm thấy đơn hàng ShipXu.');
       if (row) save(row.id, latest, fingerprint);
       if (terminalStatuses.includes(latest.status) && latest.status !== 'completed') return { confirmed: true };
-      if (latest.status !== 'pending' || latest.payment_state !== 'held' || latest.can_cancel !== true || latest.cancel_ready_in !== 0) {
+      if (!canCancel(latest)) {
         throw fail(409, 'Đơn hàng hiện chưa thể hủy. Vui lòng kiểm tra trạng thái mới nhất.');
       }
 

@@ -44,7 +44,7 @@ export function createOrderStore(db, legacyPath) {
       AND orders.payment_state IN ('held', 'uncertain')
   `);
 
-  const save = db.transaction((record, revision) => {
+  const save = db.transaction((record, revision, performedBy = record.userId) => {
     const previous = find.get(record.key);
     const saved = insert.run({
       id: record.key,
@@ -77,7 +77,7 @@ export function createOrderStore(db, legacyPath) {
       };
       db.prepare(`INSERT INTO shipxu_order_history (order_id, snapshot_json, checked_at) VALUES (?, ?, ?)
         ON CONFLICT(order_id) DO UPDATE SET snapshot_json = excluded.snapshot_json, checked_at = excluded.checked_at`)
-        .run(record.key, JSON.stringify(snapshot), record.upstream.payment_state === 'released' ? 0 : Date.now());
+        .run(record.key, JSON.stringify(snapshot), record.upstream.payment_state === 'released' || record.upstream.cancel_after_timeout ? 0 : Date.now());
     }
     if (role(record.userId) !== 'CTV') return;
     const wallet = walletFor(record.userId);
@@ -98,7 +98,7 @@ export function createOrderStore(db, legacyPath) {
     db.prepare('UPDATE wallets SET balance_vnd = ?, held_vnd = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(balance, held, wallet.id);
     db.prepare(`INSERT INTO wallet_transactions (id, wallet_id, order_id, performed_by, operation_key, type, amount_vnd,
       balance_before, balance_after, held_before, held_after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(randomUUID(), wallet.id, record.key, record.userId, `${record.key}:${type}`, type, amount, wallet.balance_vnd, balance, wallet.held_vnd, held);
+      .run(randomUUID(), wallet.id, record.key, performedBy, `${record.key}:${type}`, type, amount, wallet.balance_vnd, balance, wallet.held_vnd, held);
   });
 
   if (legacyPath && existsSync(legacyPath)) {

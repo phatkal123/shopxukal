@@ -19,7 +19,10 @@ const orderService = createOrderService({
   userService,
   orderStore: createOrderStore(db, process.env.SHOPXUKAL_ORDER_STORE_PATH || fileURLToPath(new URL('../data/orders.json', import.meta.url))),
 });
-const historyService = createShipXuHistoryService(db, { queueWalletOperation: orderService.queueWalletOperation });
+const historyService = createShipXuHistoryService(db, {
+  queueWalletOperation: orderService.queueWalletOperation,
+  reconcileOverdue: orderService.reconcileOverdue,
+});
 
 function walletWithHistory(wallet, user) {
   if (user.role !== 'CTV') return { ...wallet, transactions: wallet.transactions.filter((order) => order.status === 'Chờ đối soát') };
@@ -55,9 +58,21 @@ app.get('/api/users/:id/orders', auth.requireAdmin, (req, res) => {
   try {
     const user = userService.get(req.params.id);
     void historyService.sync();
-    res.json({ user, ...historyService.historyFor(user.id) });
+    const pending = orderService.wallet(user.id).transactions.filter((order) => order.retryable);
+    res.json({ user, pending, ...historyService.historyFor(user.id) });
   } catch (error) {
     res.status(error.status || 500).json({ error: error.status ? error.message : 'Không thể tải lịch sử mua.' });
+  }
+});
+app.post('/api/users/:id/orders/:key/release', auth.requireAdmin, async (req, res) => {
+  if (req.body?.confirmedUnreceived !== true) {
+    return res.status(400).json({ error: 'Cần xác nhận ShipXu không nhận giao dịch này.' });
+  }
+  try {
+    await orderService.releaseUnreceived(req.params.key, req.params.id, req.user.id);
+    res.json({ user: userService.get(req.params.id) });
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.status ? error.message : 'Không thể giải phóng khoản tạm giữ.' });
   }
 });
 app.post('/api/users/:id/balance', auth.requireAdmin, async (req, res) => {
@@ -137,7 +152,8 @@ app.get('/api/profile', auth.requireAdmin, async (req, res) => {
 app.get('/api/wallet', async (req, res) => {
   const wallet = await orderService.refreshWallet(req.user.id);
   if (req.user.role === 'CTV') void historyService.sync();
-  res.set('Cache-Control', 'no-store').json(walletWithHistory(wallet, req.user));
+  const payment = orderService.paymentStatus(req.query.pendingKey, req.user.id);
+  res.set('Cache-Control', 'no-store').json({ ...walletWithHistory(wallet, req.user), payment });
 });
 
 app.post('/api/orders', async (req, res) => {
