@@ -379,6 +379,16 @@ test('CTV history matches exact ShipXu codes and credits delayed cumulative refu
     },
   };
   const history = createShipXuHistoryService(db, options);
+  const page = { orders: [second, first, { ...first, order_code: 'DH_FIRST_EXTRA' }], next_cursor: 10 };
+  const enriched = history.withAccounts(page);
+  assert.deepEqual(enriched.orders.map((order) => order.account), [
+    { username: other.username, role: 'CTV', deleted: false },
+    { username: user.username, role: 'CTV', deleted: false },
+    null,
+  ]);
+  assert.equal(enriched.next_cursor, 10);
+  const differentAccount = createShipXuHistoryService(db, { getApiKey: () => 'different-key' });
+  assert.equal(differentAccount.withAccounts(page).orders[0].account, null);
   assert.deepEqual(history.historyFor(user.id), { transactions: [], pendingCount: 1, error: '' });
   await Promise.all([history.sync(), history.sync()]);
   assert.equal(calls, 3);

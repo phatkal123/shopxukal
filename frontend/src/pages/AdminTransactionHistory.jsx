@@ -4,7 +4,7 @@ import OrderProgress from '../components/OrderProgress.jsx';
 import RoomCode from '../components/RoomCode.jsx';
 import { formatMoney } from '../lib/shop.js';
 import { getOrderHistory } from '../service/order.js';
-import TransactionHistory from './TransactionHistory.jsx';
+import TransactionHistory, { TransactionAccount } from './TransactionHistory.jsx';
 
 const statuses = {
   pending: { label: 'Đang chờ', tone: 'pending' },
@@ -24,7 +24,7 @@ const paymentStates = {
   released: 'Đã trả tiền giữ',
 };
 
-export default function AdminTransactionHistory({ transactions, revision, onCreate, onRetry, onCancel, retrying }) {
+export default function AdminTransactionHistory({ account, transactions, revision, onCreate, onRetry, onCancel, retrying }) {
   const [search, setSearch] = useState('');
   const [code, setCode] = useState('');
   const [status, setStatus] = useState('');
@@ -101,7 +101,7 @@ export default function AdminTransactionHistory({ transactions, revision, onCrea
         </div>
       </header>
       {unresolved.length > 0 && <div className="detail-history">
-        <TransactionHistory transactions={unresolved} onRetry={onRetry} retrying={retrying} embedded title="Đơn chờ đối soát" />
+        <TransactionHistory transactions={unresolved} account={account} onRetry={onRetry} retrying={retrying} embedded title="Đơn chờ đối soát" />
       </div>}
       <div className="panel metrics shipxu-metrics" aria-label="Số dư trực tiếp từ ShipXu">
         <article className="metric">
@@ -163,11 +163,12 @@ export default function AdminTransactionHistory({ transactions, revision, onCrea
           <p>{error}</p>
           <button className="secondary" onClick={() => setReload((value) => value + 1)}>Thử lại</button>
         </div>}
-        {data?.orders.length > 0 && <div className="table-scroll history-table refund-history">
+        {data?.orders.length > 0 && <div className="table-scroll history-table refund-history admin-history">
           <table aria-label="Danh sách đơn hàng ShipXu" role="table">
             <thead role="rowgroup">
               <tr role="row">
                 <th scope="col" role="columnheader">Mã đơn / Thời gian</th>
+                <th scope="col" role="columnheader">Tài khoản</th>
                 <th scope="col" role="columnheader">Máy chủ</th>
                 <th scope="col" role="columnheader">Trạng thái thanh toán</th>
                 <th className="numeric" scope="col" role="columnheader">Số tiền</th>
@@ -183,6 +184,7 @@ export default function AdminTransactionHistory({ transactions, revision, onCrea
                     <small>{new Date(order.created_at.replace(' ', 'T')).toLocaleString('vi-VN')}</small>
                     {order.room_id != null && order.room_id !== '' && <RoomCode key={order.room_id} code={order.room_id} />}
                   </td>
+                  <TransactionAccount account={order.account} />
                   <td data-label="Máy chủ" role="cell">{order.server_name}</td>
                   <td data-label="Thanh toán" role="cell"><span className={order.payment_state === 'paid' ? 'payment-paid' : undefined}>{order.payment_state === 'paid' && <Icon name="check" size={15} />}{paymentStates[order.payment_state] ?? order.payment_state}</span></td>
                   <td className="numeric" data-label="Số tiền" role="cell">{formatMoney(order.total_vnd)}</td>

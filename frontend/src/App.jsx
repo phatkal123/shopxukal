@@ -355,6 +355,7 @@ function Workspace({ user, onLogout, loggingOut, sessionError }) {
         )}
         {isAdmin && activeTab === 'history' && (
           <AdminTransactionHistory
+            account={user}
             transactions={wallet.transactions}
             revision={wallet.revision}
             onCreate={() => setActiveTab('create')}

@@ -125,7 +125,7 @@ app.get('/api/capacity', async (req, res) => {
 app.get('/api/orders/history', auth.requireAdmin, (req, res) => {
   const query = historyQuery(req.query);
   if (!query) return res.status(400).json({ error: 'Bộ lọc lịch sử đơn hàng không hợp lệ.' });
-  return requestShipXu(res, query, (data) => data);
+  return requestShipXu(res, query, historyService.withAccounts);
 });
 
 app.get('/api/quote', (req, res) => {

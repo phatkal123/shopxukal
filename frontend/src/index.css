@@ -1079,6 +1079,12 @@ td small {
   font-weight: 600;
 }
 .transaction-key { min-width: 145px; }
+.transaction-account { overflow-wrap: anywhere; }
+.transaction-account small { display: block; color: var(--muted); }
+.admin-history .transaction-progress { width: 25%; }
+@container (min-width: 851px) and (max-width: 1100px) {
+  .admin-history th, .admin-history td { padding-inline: 10px; }
+}
 .transaction-key strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .room-code { margin-top: 8px; }
 .room-code-button {
@@ -1389,6 +1395,8 @@ body:has(dialog[open]) { overflow: hidden; }
     align-self: start;
   }
   .refund-history .transaction-key { grid-column: 1 / -1; }
+  .admin-history .transaction-key { grid-column: 1; }
+  .history-table .transaction-account { grid-column: 2; grid-row: 1; }
   .history-table .transaction-progress {
     grid-column: 1 / -1;
     width: 100%;

@@ -12,7 +12,16 @@ function statusTone(status) {
   return status === 'Thất bại' ? 'error' : 'neutral';
 }
 
-export default function TransactionHistory({ transactions, onCreate, onRetry, onCancel, retrying, embedded = false, title = 'Danh sách giao dịch',
+export function TransactionAccount({ account }) {
+  return <td className="transaction-account" data-label="Tài khoản" role="cell">
+    {account ? <>
+      <strong>{account.username}</strong>
+      <small>{account.role === 'ADMIN' ? 'Admin' : account.role}{account.deleted && ' · Đã xóa'}</small>
+    </> : <span className="muted">Chưa xác định</span>}
+  </td>;
+}
+
+export default function TransactionHistory({ account, transactions, onCreate, onRetry, onCancel, retrying, embedded = false, title = 'Danh sách giao dịch',
   showDelivery = false, loading = false, loadError = '', pendingTransactions = [], syncPending = 0, syncError = '' }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
@@ -118,6 +127,7 @@ export default function TransactionHistory({ transactions, onCreate, onRetry, on
               <thead role="rowgroup">
                 <tr role="row">
                   <th scope="col" role="columnheader">Mã đơn / Thời gian</th>
+                  {account && <th scope="col" role="columnheader">Tài khoản</th>}
                   <th scope="col" role="columnheader">Hình thức</th>
                   <th scope="col" role="columnheader">Máy chủ</th>
                   {!showDelivery && <th className="numeric" scope="col" role="columnheader">Số lượng</th>}
@@ -134,6 +144,7 @@ export default function TransactionHistory({ transactions, onCreate, onRetry, on
                       <small>{new Date(item.date.replace(' ', 'T')).toLocaleString('vi-VN')}</small>
                       {item.roomId != null && item.roomId !== '' && <RoomCode key={item.roomId} code={item.roomId} />}
                     </td>
+                    {account && <TransactionAccount account={account} />}
                     <td data-label="Hình thức" role="cell">{item.type}</td>
                     <td data-label="Máy chủ" role="cell">{item.server}</td>
                     {!showDelivery && <td className="numeric" data-label="Số lượng" role="cell">

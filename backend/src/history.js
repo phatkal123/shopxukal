@@ -197,6 +197,29 @@ export function createShipXuHistoryService(db, {
     return syncing;
   }
 
+  function withAccounts(data) {
+    const apiKey = getApiKey();
+    const accounts = new Map();
+    if (apiKey && data.orders.length) {
+      const fingerprint = createHash('sha256').update(apiKey).digest('hex');
+      const codes = data.orders.map((order) => order.order_code);
+      const rows = db.prepare(`
+        SELECT o.external_order_code, u.username, u.role, u.deleted_at
+        FROM orders o JOIN users u ON u.id = o.user_id
+        WHERE o.credential_fingerprint = ? AND o.external_order_code IN (${codes.map(() => '?').join(', ')})
+      `).all(fingerprint, ...codes);
+      for (const row of rows) {
+        accounts.set(row.external_order_code, {
+          username: row.username, role: row.role, deleted: Boolean(row.deleted_at),
+        });
+      }
+    }
+    return {
+      ...data,
+      orders: data.orders.map((order) => ({ ...order, account: accounts.get(order.order_code) ?? null })),
+    };
+  }
+
   function historyFor(userId) {
     const rows = db.prepare(`${historyRows} AND u.role = 'CTV' AND o.user_id = ? ORDER BY o.created_at DESC`).all(userId);
     return {
@@ -243,5 +266,5 @@ export function createShipXuHistoryService(db, {
     });
   }
 
-  return { sync, historyFor, cancel };
+  return { sync, historyFor, withAccounts, cancel };
 }
