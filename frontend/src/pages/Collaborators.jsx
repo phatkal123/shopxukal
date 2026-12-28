@@ -339,7 +339,8 @@ function CollaboratorDetail({ initialUser, view, availableBalance, onClose, onCh
     }
   }
 
-  return <Modal title={title} wide={!removing} className={managing ? 'pricing-dialog' : 'collaborator-dialog'}
+  const dialogClass = managing ? 'pricing-dialog' : removing ? 'collaborator-dialog' : 'purchase-history-dialog';
+  return <Modal title={title} wide={!removing} className={dialogClass}
     returnFocusRef={returnFocusRef} onClose={() => { if (!saving) onClose(); }}>
     <div className={managing ? 'collaborator-management-header' : 'collaborator-detail'}>
       <CollaboratorIdentity user={user} />

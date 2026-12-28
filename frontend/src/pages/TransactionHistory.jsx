@@ -96,7 +96,7 @@ export default function TransactionHistory({ account, transactions, onCreate, on
                 aria-label="Tìm giao dịch"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tìm mã đơn, máy chủ..."
+                placeholder="Mã đơn, máy chủ"
               />
             </label>
             <select

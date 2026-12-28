@@ -1743,12 +1743,47 @@ body:has(dialog[open]) { overflow: hidden; }
 .delete-balance dt { font-size: 13px; color: var(--muted); }
 .delete-balance dd { font-size: 26px; font-weight: 650; overflow-wrap: anywhere; }
 .collaborator-delete-form .danger-button:disabled { opacity: .55; }
-.detail-history { display: grid; gap: 12px; min-width: 0; }
-.detail-history .screen { padding: 0; gap: 10px; }
+.detail-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+/* The embedded screen must stretch even when the panel uses inline-size containment. */
+.detail-history .screen { margin: 0; padding: 0; gap: 10px; }
 .detail-history .data-panel { box-shadow: none; }
-.detail-history .section-heading { flex-wrap: wrap; }
+.detail-history .section-heading { flex-wrap: wrap; margin-bottom: 0; }
 .detail-history .section-heading h2 { font-size: 15px; }
 .detail-history .filters { flex-wrap: wrap; }
+
+/* Keep the close button visible while scrolling through a collaborator's orders. */
+.purchase-history-dialog[open] {
+  --history-padding: 24px;
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, calc(100% - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+.purchase-history-dialog > .section-heading {
+  flex-shrink: 0;
+  padding: 16px var(--history-padding) 12px;
+  margin: 0;
+}
+.purchase-history-dialog .collaborator-detail {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-y: auto;
+  padding: 0 var(--history-padding) var(--history-padding);
+  gap: 14px;
+}
+.purchase-history-dialog code { overflow-wrap: anywhere; }
+.purchase-history-dialog .detail-history .secondary { white-space: normal; }
+@container (min-width: 851px) {
+  .purchase-history-dialog .history-table th,
+  .purchase-history-dialog .history-table td { padding-inline: 12px; }
+  .purchase-history-dialog .transaction-progress { width: 26%; }
+}
+@media (max-width: 600px) {
+  .purchase-history-dialog[open] {
+    --history-padding: 14px;
+    width: calc(100% - 16px);
+  }
+}
 
 /* Collaborator price editor */
 .pricing-dialog[open] {
